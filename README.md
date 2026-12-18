@@ -2,7 +2,7 @@
 
 在知道结果之前写下预测和理由，到期再记录实际结果。决策复查工作台适合想回看自己当初为什么这样判断、并检验概率预测的个人。无需安装、登录或联网。
 
-[快速开始](#快速开始) · [复查与评分](#复查与评分) · [数据与恢复](#数据与恢复) · [开发与验证](#开发与验证)
+[快速开始](#快速开始) · [复查与评分](#复查与评分) · [数据与恢复](#数据与恢复) · [目录结构](#目录结构) · [开发与验证](#开发与验证) · [许可](#许可)
 
 ## 快速开始
 
@@ -52,15 +52,41 @@ Brier 分数是预测概率与实际结果差值平方的平均值；越低表�
 - `file://` 的站点数据归属由浏览器决定。清理浏览器数据会删除记录，因此需要定期导出 JSON。
 - 没有提醒推送、云同步或多人协作。
 
+## 目录结构
+
+| 路径 | 用途 |
+| --- | --- |
+| [`index.html`](index.html) | 多文件版浏览器入口 |
+| [`单文件入口.html`](单文件入口.html) | 可独立保存和打开的单文件离线入口 |
+| [`app.js`](app.js) | 表单录入、复查队列筛选、旧版迁移与浏览器存储交互 |
+| [`core.js`](core.js) | 预测版本管理、上海时区日期校验、导入导出与 Brier 计分逻辑 |
+| [`sample-data.js`](sample-data.js) | 合成示例数据（与真实记录隔离） |
+| [`styles.css`](styles.css) | 基于 `:root` 设计 token 的响应式样式 |
+| [`tests/core.test.cjs`](tests/core.test.cjs)、[`tests/bundle.test.cjs`](tests/bundle.test.cjs) | 核心逻辑与单文件打包回归测试 |
+| [`shots.cjs`](shots.cjs) | 使用本机 Chromium Headless Shell 的界面截图与交互验收脚本 |
+| [`screenshots/`](screenshots/) | 桌面 / 平板 / 手机参考截图 |
+| [`SPEC.md`](SPEC.md)、[`HANDOFF.md`](HANDOFF.md) | 产品规格与交接说明 |
+
 ## 开发与验证
 
-| 文件 | 用途 |
-| --- | --- |
-| [index.html](index.html) | 浏览器入口 |
-| [app.js](app.js) | 表单、复查队列和存储交互 |
-| [core.js](core.js) | 预测版本、日期校验、导入和计分逻辑 |
-| [sample-data.js](sample-data.js) | 合成示例 |
-| [tests/](tests/) | 核心逻辑测试 |
+本项目为纯原生 HTML/CSS/JS，**无构建步骤，也无需 `npm install`**。核心语法检查与测试仅需 Node.js（推荐 Node.js 20+）：
+
+```bash
+git clone https://github.com/shengdabai/Decision-Review-Workbench.git
+cd Decision-Review-Workbench
+
+# 可选：启动本机静态预览（也可直接用浏览器打开 index.html）
+python3 -m http.server 8000
+
+# 语法检查
+node --check core.js && node --check app.js && node --check sample-data.js
+
+# 运行核心逻辑与单文件打包测试
+node --test tests/*.test.cjs
+
+# 可选：运行无头浏览器验收与截图脚本（需本机另行安装 Chromium Headless Shell）
+node shots.cjs
+```
 
 在仓库根目录运行 `node --test tests/*.test.cjs` 可验证核心逻辑。
 
@@ -75,3 +101,7 @@ Brier 分数是预测概率与实际结果差值平方的平均值；越低表�
 - `node shots.cjs`：历史验收通过，使用了本机另行安装的 Chromium Headless Shell。实际操作空状态、载入示例、新增真实记录、来源隔离、追加结果、刷新恢复、畸形与未来时间 JSON 原子拒绝、页内删除确认、旧版迁移、存储失败后的草稿导出拦截和用户 HTML 文本。
 - 视口：1440、768、390 像素宽度均无横向溢出；桌面与手机截图已人工查看；浏览器控制台和页面错误均为 0。
 - `styles.css`：完整范围 token 审计通过；无未说明的样式字面量，媒体查询阈值为已登记例外。
+
+## 许可
+
+本项目采用 [MIT License](LICENSE) 开源许可。
