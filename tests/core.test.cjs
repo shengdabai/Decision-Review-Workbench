@@ -280,3 +280,63 @@ test('Markdown 展开全部预测版本及复查时间', () => {
   assert.match(md, /自报复查日期：2026-11-01/);
   assert.match(md, /复查写入时间：2026-11-02T00:00:00.000Z/);
 });
+
+test('Markdown 导出中和危险 URI、混淆实体、外部图片、Setext 标题、孤立 CR 与缩进代码块注入', () => {
+  const adversarial = resolve(
+    decision({
+      title: '标题 [x](java\tscript:alert(1)) [y](javascript&#58;alert(1)) ![p](https://evil.example/x.png)\r坏行',
+      question: '问题 [q](javascript:alert(1)) [e](javascript&#x3a;alert(1)) [m](javascript&amp;#58;alert(1))',
+      reasons: '第一行\n===\n---\n  - indented\n    four-spaces\r单独回车\njava\u200bscript:alert(2)\nvbscript:msgbox(1)\ndata:text/html,<script>alert(1)</script>\n&#106;avascript&#58;alert(3)',
+      evidence: '![img](https://evil.example/pixel.png) \\[bypass](javascript:alert(9))'
+    }),
+    {
+      summary: '结论 ![s](https://evil.example/s.png) [link](javascript&amp;amp;#x3a;alert(4))\n===\n  - nested',
+      nextTest: '继续检验 ' + '('.repeat(2000)
+    }
+  ).value;
+
+  const t0 = Date.now();
+  const md = core.exportMarkdown({
+    version: 2,
+    isSample: false,
+    decisions: [adversarial],
+    legacyNotes: [{ id: 'leg-1', importedAt: '2026-10-29T00:00:00Z', before: 'a\rb', after: 'c\r\nd' }]
+  });
+  const elapsedMs = Date.now() - t0;
+
+  // Performance / ReDoS guard
+  assert.ok(elapsedMs < 200, `exportMarkdown took too long (${elapsedMs}ms)`);
+
+  // Zero lone CR or raw tab or zero-width char
+  assert.equal(md.includes('\r'), false, 'exported Markdown must not contain raw CR');
+  assert.equal(md.includes('\t'), false, 'exported Markdown must not contain raw tab');
+  assert.equal(/[\u200B-\u200F\u2060\uFEFF]/.test(md), false, 'exported Markdown must not contain zero-width chars');
+
+  // Zero dangerous schemes (raw, tab/space-obfuscated, or entity-encoded)
+  assert.doesNotMatch(md, /javascript\s*:/i);
+  assert.doesNotMatch(md, /vbscript\s*:/i);
+  assert.doesNotMatch(md, /data\s*:/i);
+  assert.doesNotMatch(md, /javascript&#/i);
+  assert.doesNotMatch(md, /javascript&amp;/i);
+  assert.doesNotMatch(md, /&#106;avascript/i);
+
+  // Zero active Markdown external images or links
+  assert.doesNotMatch(md, /(?<!\\)!\[[^\]]*\]\(/);
+  assert.doesNotMatch(md, /(?<!\\)\[[^\]]*\]\(/);
+  assert.match(md, /\\!\\\[p\\\]\\\(https:\/\/evil\.example\/x\.png\\\)/);
+  assert.match(md, /\\\[x\\\]\\\(blocked-uri\\\)/);
+  assert.match(md, /\\\[y\\\]\\\(blocked-uri\\\)/);
+  assert.match(md, /\\\[q\\\]\\\(blocked-uri\\\)/);
+  assert.match(md, /\\\[e\\\]\\\(blocked-uri\\\)/);
+  assert.match(md, /\\\[m\\\]\\\(blocked-uri\\\)/);
+
+  // Zero unescaped Setext heading underlines or 4-space indented continuation code blocks
+  assert.doesNotMatch(md, /\n[ ]*===+[ ]*(\n|$)/);
+  assert.doesNotMatch(md, /\n[ ]*---+[ ]*(\n|$)/);
+  assert.doesNotMatch(md, /\n {4,}\S/);
+  assert.match(md, /\n  \\===/);
+  assert.match(md, /\n  \\---/);
+  assert.match(md, /\n  \\- indented/);
+  assert.match(md, /\n  four-spaces/);
+  assert.match(md, /\n  单独回车/);
+});

@@ -1306,22 +1306,99 @@ small, .status, .hint-text, .shortcut-hint { color: var(--color-muted); font-siz
     return { ok: true, value: { id: makeId('legacy', now, random), importedAt: now, before: parsed.before, after: parsed.after } };
   }
 
-  function sanitizeMdHeading(value) {
+  function normalizeMdControls(value) {
     return String(value || '')
-      .replace(/[\r\n]+/g, ' ')
-      .replace(/^\s*#+\s*/, (match) => `\\${match.trimStart()}`)
+      .replace(/\r\n?/g, '\n')
+      .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '')
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, '');
+  }
+
+  function decodeEntitiesBounded(input, maxPasses = 6) {
+    let current = String(input || '');
+    for (let pass = 0; pass < maxPasses; pass += 1) {
+      const next = current
+        .replace(/&#x([0-9a-fA-F]{1,6});?/gi, (_, hex) => {
+          const cp = parseInt(hex, 16);
+          if (!Number.isFinite(cp) || cp < 0 || cp > 0x10ffff) return '';
+          return cp === 10 || cp === 13 ? ' ' : String.fromCodePoint(cp);
+        })
+        .replace(/&#(\d{1,7});?/g, (_, dec) => {
+          const cp = parseInt(dec, 10);
+          if (!Number.isFinite(cp) || cp < 0 || cp > 0x10ffff) return '';
+          return cp === 10 || cp === 13 ? ' ' : String.fromCodePoint(cp);
+        })
+        .replace(/&colon;/gi, ':')
+        .replace(/&tab;/gi, '\t')
+        .replace(/&newline;/gi, ' ')
+        .replace(/&amp;/gi, '&');
+      if (next === current) break;
+      current = next;
+    }
+    return normalizeMdControls(current).replace(/\n/g, ' ');
+  }
+
+  const SCHEME_COLON_RE = /(?<![A-Za-z0-9_])(?:j[ \t]*a[ \t]*v[ \t]*a[ \t]*s[ \t]*c[ \t]*r[ \t]*i[ \t]*p[ \t]*t|v[ \t]*b[ \t]*s[ \t]*c[ \t]*r[ \t]*i[ \t]*p[ \t]*t|d[ \t]*a[ \t]*t[ \t]*a)[ \t]*(?::|(?:&(?:amp;)*)(?:#0*58;?|#x0*3a;?|colon;?))/gi;
+
+  function isDangerousUri(raw) {
+    const decoded = decodeEntitiesBounded(raw, 6)
+      .replace(/[\u0000-\u0020\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF<>'"]+/g, '');
+    return /^(?:javascript|vbscript|data):/i.test(decoded);
+  }
+
+  function defangSchemesInLine(line) {
+    let out = line.replace(SCHEME_COLON_RE, 'blocked-scheme:');
+    if (out.includes('&')) {
+      const decoded = decodeEntitiesBounded(out, 6);
+      SCHEME_COLON_RE.lastIndex = 0;
+      if (SCHEME_COLON_RE.test(decoded)) {
+        out = decoded.replace(SCHEME_COLON_RE, 'blocked-scheme:');
+      }
+    }
+    return out;
+  }
+
+  function defangMdText(line) {
+    // 0. Escape user-supplied backslashes first so crafted backslashes cannot cancel subsequent escapes.
+    let out = line.replace(/\\/g, '\\\\');
+    // 1. Defang destinations inside Markdown images ![alt](dest) and links [label](dest), escaping destination parens.
+    out = out.replace(/(!?)\[([^\]\n]*)\]\(([^()\n]*(?:\([^()\n]*\)[^()\n]*)*)\)/g, (_, bang, label, dest) => {
+      const safeLabel = defangSchemesInLine(label.replace(/\t/g, ' '));
+      const safeDest = isDangerousUri(dest) ? 'blocked-uri' : defangSchemesInLine(dest.replace(/\t/g, ' ').trim());
+      return `${bang}[${safeLabel}]\\(${safeDest}\\)`;
+    });
+    // 2. Defang any remaining raw, tab/space-split, or entity-obfuscated dangerous URI schemes.
+    out = defangSchemesInLine(out);
+    // 3. Replace tabs with spaces, escape HTML angle brackets, and unconditionally escape Markdown image/link brackets.
+    out = out
+      .replace(/\t/g, ' ')
       .replace(/[<>]/g, (ch) => (ch === '<' ? '&lt;' : '&gt;'))
+      .replace(/!(?=\[)/g, '\\!')
+      .replace(/\[/g, '\\[')
+      .replace(/\]/g, '\\]');
+    return out;
+  }
+
+  function sanitizeMdHeading(value) {
+    const singleLine = normalizeMdControls(value)
+      .replace(/\n+/g, ' ')
+      .trim();
+    return defangMdText(singleLine)
+      .replace(/ {2,}/g, ' ')
+      .replace(/^(#+)/, '\\$1')
+      .replace(/(#+)$/, (match) => `\\${match}`)
       .trim();
   }
 
   function sanitizeMdInline(value) {
-    const normalized = String(value || '').replace(/\r\n?/g, '\n');
+    const normalized = normalizeMdControls(value);
     const lines = normalized.split('\n');
-    return lines.map((line, idx) => {
-      const escaped = line
-        .replace(/[<>]/g, (ch) => (ch === '<' ? '&lt;' : '&gt;'))
-        .replace(/^(\s*)(#{1,6}\s|>\s?|[-*+]\s|\d+\.\s|```|~~~|---+\s*$|\*\*\*+\s*$)/, '$1\\$2');
-      return idx === 0 ? escaped : `  ${escaped}`;
+    return lines.map((rawLine, idx) => {
+      const trimmed = rawLine.replace(/^[ \t]+|[ \t]+$/g, '');
+      const escaped = defangMdText(trimmed)
+        .replace(/^(=+|-+|\*+|_+)$/, '\\$1')
+        .replace(/^(#{1,6}(?:\s|$)|>|[-*+](?:\s|$)|```|~~~|\|)/, '\\$1')
+        .replace(/^(\d+)([.)])(?=\s|$)/, '$1\\$2');
+      return idx === 0 ? escaped : (escaped ? `  ${escaped}` : '  ');
     }).join('\n');
   }
 
@@ -1386,8 +1463,8 @@ small, .status, .hint-text, .shortcut-hint { color: var(--color-muted); font-siz
         ''
       );
       state.legacyNotes.forEach((note, index) => {
-        const beforeText = note.before || '（空白）';
-        const afterText = note.after || '（空白）';
+        const beforeText = note.before ? note.before.replace(/\r\n?/g, '\n') : '（空白）';
+        const afterText = note.after ? note.after.replace(/\r\n?/g, '\n') : '（空白）';
         const beforeFence = safeFence(beforeText);
         const afterFence = safeFence(afterText);
         lines.push(
