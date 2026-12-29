@@ -4,32 +4,119 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>决策复查工作台</title>
+  <meta name="description" content="决策复查工作台（Decision Review Workbench）：零遥测、离线优先的个人概率预测日志与 Brier 校准工具。保存不可覆盖的预测版本历史，按日历到期复查，对比 0.250 随机基线与偏差分布。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="决策复查工作台 · Decision Review Workbench">
+  <meta property="og:description" content="零遥测、本机离线优先的概率预测日志与 Brier 校准工作台。无需安装、登录或联网。">
+  <meta property="og:locale" content="zh_CN">
+  <title>决策复查工作台 · Decision Review Workbench</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23146353'/%3E%3Cpath d='M16 44 L28 32 L36 38 L49 20' fill='none' stroke='%23ffffff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='49' cy='20' r='4' fill='%23dff1eb'/%3E%3C/svg%3E">
+  <link rel="manifest" href="manifest.webmanifest">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Decision Review Workbench (决策复查工作台)",
+    "applicationCategory": "ProductivityApplication",
+    "operatingSystem": "Web Browser (Offline-First)",
+    "description": "Zero-telemetry offline-first decision journal and Brier score calibration workbench with immutable forecast versions and local JSON/Markdown portability.",
+    "license": "https://opensource.org/licenses/MIT",
+    "url": "https://zturnsgo.com",
+    "author": {
+      "@type": "Person",
+      "name": "Tony",
+      "url": "https://zturnsgo.com"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+  <script src="theme-init.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <a class="skip-link" href="#workspace">跳到工作区</a>
   <header class="topbar">
-    <div>
+    <div class="brand-block">
       <h1>决策复查工作台</h1>
-      <p>本机离线使用。先记录可检验问题和事前概率。到期后再追加实际结果，原预测不会被覆盖。</p>
+      <p>本机离线优先 · 零遥测。先写下可检验问题与事前概率，到期后再追加实际结果，原预测版本永久保留。</p>
     </div>
-    <div class="status-stack">
-      <span id="todayBadge" class="badge"></span>
-      <span id="sampleBadge" class="badge badge-warning" hidden>当前数据：包含合成示例</span>
+    <div class="topbar-right">
+      <div class="status-stack">
+        <span id="offlineBadge" class="badge badge-neutral">离线优先 · 零外部请求</span>
+        <span id="todayBadge" class="badge"></span>
+        <span id="simBadge" class="badge badge-info" hidden>模拟日期沙盒（不修改真实账本）</span>
+        <span id="sampleBadge" class="badge badge-warning" hidden>当前数据：包含合成示例</span>
+      </div>
+      <div class="topbar-controls">
+        <div class="theme-switcher" role="group" aria-label="外观主题">
+          <button type="button" data-theme-choice="system" aria-pressed="true">跟随系统</button>
+          <button type="button" data-theme-choice="light" aria-pressed="false">浅色</button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false">深色</button>
+        </div>
+        <div class="tz-control">
+          <label for="timeZoneSelect" class="tz-label">时区</label>
+          <select id="timeZoneSelect" aria-label="日历时区"></select>
+        </div>
+      </div>
     </div>
   </header>
 
   <main id="workspace" class="workspace">
+    <section id="quarantinePanel" class="panel quarantine-panel" hidden role="alert" aria-labelledby="quarantineTitle">
+      <h2 id="quarantineTitle">只读隔离恢复模式（已保护原始数据）</h2>
+      <p id="quarantineLead">检测到已保存数据无法通过当前校验。为防止静默覆盖丢失记录，页面已锁定写入并将原始数据保留在隔离区。</p>
+      <p id="quarantineReason" class="quarantine-reason"></p>
+      <div class="button-row">
+        <button id="quarantineExportJson" type="button">导出原始未解析备份 (.json)</button>
+        <button id="quarantineExportTxt" type="button" class="button-secondary">导出原始文本 (.txt)</button>
+        <button id="quarantineRemoveToday" type="button" class="button-secondary" hidden>移除 ?today= 参数并重试</button>
+        <button id="quarantineRetry" type="button" class="button-secondary">重新尝试读取</button>
+        <button id="quarantineResetTrigger" type="button" class="button-danger">从空白状态重新开始</button>
+      </div>
+      <div id="quarantineResetBox" class="confirm-box" hidden>
+        <p id="quarantineResetWarning">建议先导出原始未解析备份。确认后将清除损坏存储并从空白账本开始（此操作不可撤销）。</p>
+        <div class="button-row">
+          <button id="quarantineResetConfirm" type="button" class="button-danger">二次确认：清除损坏数据并重置</button>
+          <button id="quarantineResetCancel" type="button" class="button-secondary">取消操作</button>
+        </div>
+      </div>
+    </section>
+
     <section class="metrics" aria-label="统计口径">
       <article><strong id="totalMetric">0</strong><span>全部决策</span><small>包含待复查和已复查</small></article>
-      <article><strong id="dueMetric">0</strong><span>到期未复查</span><small>复查日早于基准日</small></article>
+      <article><strong id="dueMetric">0</strong><span>到期未复查</span><small>复查日早于或等于基准日</small></article>
       <article><strong id="resolvedMetric">0</strong><span>已复查</span><small>仅有二元实际结果的记录</small></article>
       <article><strong id="brierMetric">—</strong><span>真实记录 Brier 分数</span><small id="brierHelp">无已复查的用户记录；合成示例不进入统计</small></article>
     </section>
 
-    <section class="panel action-panel" aria-labelledby="actionsTitle">
-      <div><h2 id="actionsTitle">数据与恢复</h2><p>数据只保存在此浏览器。重要记录请定期导出 JSON 备份。</p></div>
+    <section id="calibrationPanel" class="panel calibration-panel" aria-labelledby="calibrationTitle">
+      <div class="section-heading">
+        <div>
+          <h2 id="calibrationTitle">校准仪表盘</h2>
+          <p id="calibrationSubtitle">仅统计已复查的用户真实记录（origin=user）；合成示例与未复查记录自动排除。</p>
+        </div>
+      </div>
+      <div id="calibrationEmpty" class="empty-state empty-compact">
+        <strong>暂无已复查的用户真实记录</strong>
+        <p>完成至少 1 条真实决策的结果复查后，这里将自动计算 Brier 相对 0.250 随机基线的提升（BSS）、平均预测与实际发生率对比、概率分桶校准表及主要偏差分布。</p>
+      </div>
+      <div id="calibrationContent" class="calibration-grid" hidden>
+        <div id="brierBaselineCard" class="cal-card"></div>
+        <div id="calibrationRatesCard" class="cal-card"></div>
+        <div id="calibrationBucketsCard" class="cal-card cal-card-wide"></div>
+        <div id="calibrationBiasCard" class="cal-card cal-card-wide"></div>
+      </div>
+    </section>
+
+    <section id="actionPanel" class="panel action-panel" aria-labelledby="actionsTitle" aria-busy="false">
+      <div>
+        <h2 id="actionsTitle">数据与恢复</h2>
+        <p>数据只保存在此浏览器（仅读写本应用专属键，不影响同域其他应用）。重要记录请定期导出 JSON 备份；单次导入上限 10 MB。</p>
+      </div>
       <div class="button-row">
         <button id="loadSample" type="button" class="button-secondary">载入合成示例</button>
         <button id="importTrigger" type="button" class="button-secondary">导入 JSON 备份</button>
@@ -38,41 +125,111 @@
         <button id="exportMarkdown" type="button">导出决策记录 Markdown</button>
         <button id="clearAll" type="button" class="button-danger">清空全部本机数据</button>
       </div>
+      <p id="exportHint" class="hint-text" hidden></p>
       <div id="pendingAction" class="confirm-box" hidden role="region" aria-live="polite">
         <p id="pendingMessage"></p>
-        <div class="button-row"><button id="confirmAction" type="button" class="button-danger">确认替换</button><button id="cancelAction" type="button" class="button-secondary">取消</button></div>
+        <div class="button-row">
+          <button id="confirmAction" type="button" class="button-danger">确认替换</button>
+          <button id="cancelAction" type="button" class="button-secondary">取消操作</button>
+        </div>
       </div>
-      <p id="storageStatus" class="status" role="status">正在读取本机记录…</p>
+      <div id="permissionNotice" class="notice-box" hidden role="alert"></div>
+      <p id="storageStatus" class="status" role="status" aria-live="polite">正在加载本机记录…</p>
     </section>
 
     <div class="layout">
       <section class="panel" aria-labelledby="newTitle">
-        <h2 id="newTitle">记录事前预测</h2>
-        <p>概率可以是 0% 或 100%，但必须写清理由。保存后修改会形成新版本。</p>
+        <div class="form-heading">
+          <h2 id="newTitle">记录事前预测</h2>
+          <span id="draftBadge" class="badge badge-draft" hidden>草稿已暂存</span>
+        </div>
+        <p>概率可以是 0% 或 100%，但必须写清理由。保存后修改会形成新版本，旧版本完整保留。</p>
         <form id="decisionForm" novalidate>
-          <label for="title">标题</label><input id="title" name="title" maxlength="200" required><p class="field-error" id="titleError"></p>
-          <label for="question">可检验问题</label><textarea id="question" name="question" maxlength="1000" required></textarea><p class="field-error" id="questionError"></p>
+          <p id="formError" class="field-error form-banner-error" role="alert"></p>
+          <label for="title">标题</label>
+          <input id="title" name="title" maxlength="200" required aria-describedby="titleError">
+          <p class="field-error" id="titleError" role="alert"></p>
+          <label for="question">可检验问题</label>
+          <textarea id="question" name="question" maxlength="1000" required aria-describedby="questionError"></textarea>
+          <p class="field-error" id="questionError" role="alert"></p>
           <div class="field-grid">
-            <div><label for="probability">事前概率（0–100%）</label><input id="probability" name="probability" type="number" min="0" max="100" step="1" required><p class="field-error" id="probabilityError"></p></div>
-            <div><label for="dueDate">复查日期</label><input id="dueDate" name="dueDate" type="date" required><p class="field-error" id="dueDateError"></p></div>
+            <div>
+              <label for="probability">事前概率（0–100%）</label>
+              <input id="probability" name="probability" type="number" min="0" max="100" step="1" required aria-describedby="probabilityError">
+              <p class="field-error" id="probabilityError" role="alert"></p>
+            </div>
+            <div>
+              <label for="dueDate">复查日期</label>
+              <input id="dueDate" name="dueDate" type="date" required aria-describedby="dueDateError">
+              <p class="field-error" id="dueDateError" role="alert"></p>
+            </div>
           </div>
-          <label for="reasons">当时的理由</label><textarea id="reasons" name="reasons" maxlength="4000" required></textarea><p class="field-error" id="reasonsError"></p>
-          <label for="evidence">当时可得的证据（可空）</label><textarea id="evidence" name="evidence" maxlength="4000"></textarea><p class="field-error" id="evidenceError"></p>
-          <div class="button-row"><button type="submit">保存事前预测</button><button id="cancelEdit" type="button" class="button-secondary" hidden>取消修改</button></div>
+          <label for="reasons">当时的理由</label>
+          <textarea id="reasons" name="reasons" maxlength="4000" required aria-describedby="reasonsError"></textarea>
+          <p class="field-error" id="reasonsError" role="alert"></p>
+          <label for="evidence">当时可得的证据（可空）</label>
+          <textarea id="evidence" name="evidence" maxlength="4000" aria-describedby="evidenceError"></textarea>
+          <p class="field-error" id="evidenceError" role="alert"></p>
+          <p class="shortcut-hint">快捷键：Cmd/Ctrl + Enter 提交；Esc 取消修订（已保护中文输入法选词）。</p>
+          <div class="button-row">
+            <button id="submitDecision" type="submit">保存事前预测</button>
+            <button id="cancelEdit" type="button" class="button-secondary" hidden>取消修改</button>
+          </div>
         </form>
       </section>
 
       <section class="panel" aria-labelledby="queueTitle">
-        <div class="section-heading"><div><h2 id="queueTitle">复查队列</h2><p id="queueSummary">尚无记录。</p></div><div class="filters" role="group" aria-label="筛选决策"><button type="button" data-filter="all" aria-pressed="true">全部</button><button type="button" data-filter="overdue" aria-pressed="false">到期</button><button type="button" data-filter="open" aria-pressed="false">未到期</button><button type="button" data-filter="resolved" aria-pressed="false">已复查</button></div></div>
-        <div id="decisionList" class="decision-list"></div>
-        <div id="emptyState" class="empty-state"><strong>还没有决策记录</strong><p>先在左侧写下一条可检验问题、概率和复查日期。也可以载入合成示例查看完整流程。</p></div>
+        <div class="section-heading">
+          <div>
+            <h2 id="queueTitle">复查队列</h2>
+            <p id="queueSummary">尚无记录。</p>
+          </div>
+          <div class="filters" role="group" aria-label="筛选决策">
+            <button type="button" data-filter="all" aria-pressed="true">全部</button>
+            <button type="button" data-filter="overdue" aria-pressed="false">到期</button>
+            <button type="button" data-filter="open" aria-pressed="false">未到期</button>
+            <button type="button" data-filter="resolved" aria-pressed="false">已复查</button>
+          </div>
+        </div>
+        <div class="queue-toolbar">
+          <div class="search-field">
+            <label for="searchInput" class="visually-hidden">搜索决策记录</label>
+            <input id="searchInput" type="search" placeholder="搜索标题、问题、理由、结论或偏差…" autocomplete="off">
+            <button id="clearSearch" type="button" class="button-secondary button-compact" hidden>清空</button>
+          </div>
+          <div class="sort-field">
+            <label for="sortSelect" class="visually-hidden">排序方式</label>
+            <select id="sortSelect" aria-label="排序方式">
+              <option value="due-asc">按复查日优先</option>
+              <option value="newest">按创建时间最新</option>
+              <option value="prob-desc">按事前概率从高到低</option>
+              <option value="prob-asc">按事前概率从低到高</option>
+            </select>
+          </div>
+        </div>
+        <div id="decisionList" class="decision-list" aria-busy="false"></div>
+        <nav id="paginationBar" class="pagination-bar" hidden aria-label="复查队列分页">
+          <button id="prevPage" type="button" class="button-secondary">上一页</button>
+          <span id="pageInfo" class="page-info"></span>
+          <button id="nextPage" type="button" class="button-secondary">下一页</button>
+        </nav>
+        <div id="emptyState" class="empty-state">
+          <strong id="emptyStateTitle">还没有决策记录</strong>
+          <p id="emptyStateDesc">先在左侧写下一条可检验问题、概率和复查日期。也可以载入合成示例查看完整流程。</p>
+          <div id="emptyStateActions" class="button-row empty-actions" hidden>
+            <button id="resetFiltersBtn" type="button" class="button-secondary">清除筛选与搜索 · 显示全部</button>
+          </div>
+        </div>
       </section>
     </div>
 
     <section id="legacyPanel" class="panel" hidden aria-labelledby="legacyTitle">
-      <h2 id="legacyTitle">旧版原文记录</h2>
-      <p>检测到旧研究页保存的 before / after 原文。导入后只作为原文存档，不制造概率、日期或实际结果，也不进入校准统计。</p>
-      <div class="button-row"><button id="migrateLegacy" type="button">导入旧版原文</button><button id="dismissLegacy" type="button" class="button-secondary">本次忽略</button></div>
+      <h2 id="legacyTitle">旧版原文记录（v1 兼容迁移）</h2>
+      <p>检测到旧版自由文本存储（decision-lab-20261026-v1）中的 before / after 原文。导入后只作为原文存档，不生成概率、日期或实际结果，也不进入校准统计。</p>
+      <div class="button-row">
+        <button id="migrateLegacy" type="button">导入旧版原文</button>
+        <button id="dismissLegacy" type="button" class="button-secondary">本次忽略</button>
+      </div>
       <div id="legacyList"></div>
     </section>
   </main>
@@ -80,13 +237,33 @@
   <template id="reviewTemplate">
     <form class="review-form" novalidate>
       <h3>追加实际结果</h3>
-      <p>只有能判断“发生”或“未发生”时才保存。结果仍未知时，保留在复查队列，不进入校准统计。</p>
-      <div class="field-grid"><div><label>实际结果</label><select name="outcome"><option value="">请选择</option><option value="1">发生</option><option value="0">未发生</option></select></div><div><label>复查日期</label><input name="reviewedOn" type="date"></div></div>
-      <label>复查结论</label><textarea name="summary" maxlength="4000"></textarea>
-      <label>偏差分类</label><select name="bias"></select>
-      <label>下一次检验（可空）</label><textarea name="nextTest" maxlength="4000"></textarea>
-      <p class="field-error form-error"></p>
-      <div class="button-row"><button type="submit">保存实际结果</button><button type="button" data-cancel-review class="button-secondary">取消</button></div>
+      <p>只有能明确判断“发生”或“未发生”时才保存。结果仍未知时，请保留在复查队列，不进入校准统计。</p>
+      <div class="field-grid">
+        <div>
+          <label data-for="outcome">实际结果</label>
+          <select name="outcome" data-field="outcome">
+            <option value="">请选择</option>
+            <option value="1">发生</option>
+            <option value="0">未发生</option>
+          </select>
+        </div>
+        <div>
+          <label data-for="reviewedOn">复查日期</label>
+          <input name="reviewedOn" data-field="reviewedOn" type="date">
+        </div>
+      </div>
+      <label data-for="summary">复查结论</label>
+      <textarea name="summary" data-field="summary" maxlength="4000"></textarea>
+      <label data-for="bias">偏差分类</label>
+      <select name="bias" data-field="bias"></select>
+      <label data-for="nextTest">下一次检验（可空）</label>
+      <textarea name="nextTest" data-field="nextTest" maxlength="4000"></textarea>
+      <p class="field-error form-error" data-error role="alert"></p>
+      <p class="shortcut-hint">草稿会自动暂存到当前浏览器会话。Cmd/Ctrl + Enter 提交；Esc 取消。</p>
+      <div class="button-row">
+        <button type="submit">保存实际结果</button>
+        <button type="button" data-cancel-review class="button-secondary">取消操作</button>
+      </div>
     </form>
   </template>
 

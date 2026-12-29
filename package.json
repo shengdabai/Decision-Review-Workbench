@@ -1,0 +1,29 @@
+{
+  "name": "decision-review-workbench",
+  "version": "2.1.0",
+  "description": "Zero-telemetry offline-first decision journal and Brier score calibration workbench.",
+  "license": "MIT",
+  "homepage": "https://zturnsgo.com",
+  "author": {
+    "name": "Tony",
+    "email": "tony@zturnsgo.com",
+    "url": "https://zturnsgo.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shengdabai/Decision-Review-Workbench.git"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "node scripts/build-standalone.mjs",
+    "build:check": "node scripts/build-standalone.mjs --check",
+    "lint": "node --check theme-init.js core.js sample-data.js app.js shots.cjs scripts/build-standalone.mjs",
+    "test": "node --test tests/*.test.cjs",
+    "verify": "npm run lint && npm run build:check && npm test",
+    "shots": "node shots.cjs"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}
