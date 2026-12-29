@@ -1,0 +1,3065 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="决策复查工作台（Decision Review Workbench）：零遥测、离线优先的个人概率预测日志与 Brier 校准工具。保存不可覆盖的预测版本历史，按日历到期复查，对比 0.250 随机基线与偏差分布。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="决策复查工作台 · Decision Review Workbench">
+  <meta property="og:description" content="零遥测、本机离线优先的概率预测日志与 Brier 校准工作台。无需安装、登录或联网。">
+  <meta property="og:locale" content="zh_CN">
+  <title>决策复查工作台 · Decision Review Workbench</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23146353'/%3E%3Cpath d='M16 44 L28 32 L36 38 L49 20' fill='none' stroke='%23ffffff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='49' cy='20' r='4' fill='%23dff1eb'/%3E%3C/svg%3E">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Decision Review Workbench (决策复查工作台)",
+    "applicationCategory": "ProductivityApplication",
+    "operatingSystem": "Web Browser (Offline-First)",
+    "description": "Zero-telemetry offline-first decision journal and Brier score calibration workbench with immutable forecast versions and local JSON/Markdown portability.",
+    "license": "https://opensource.org/licenses/MIT",
+    "url": "https://zturnsgo.com",
+    "author": {
+      "@type": "Person",
+      "name": "Tony",
+      "url": "https://zturnsgo.com"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+  <script data-bundle="theme-init.js">
+'use strict';
+(function initTheme() {
+  var THEME_KEY = 'decisionReviewWorkbench.theme';
+  var pref = 'system';
+  try {
+    var saved = localStorage.getItem(THEME_KEY);
+    if (saved === 'light' || saved === 'dark' || saved === 'system') pref = saved;
+  } catch (_) {
+    // Storage access blocked by browser privacy policy; fall back to system preference.
+  }
+  var prefersDark = false;
+  try {
+    prefersDark = Boolean(globalThis.matchMedia && globalThis.matchMedia('(prefers-color-scheme: dark)').matches);
+  } catch (_) {
+    prefersDark = false;
+  }
+  var resolved = pref === 'dark' || (pref === 'system' && prefersDark) ? 'dark' : 'light';
+  var root = document.documentElement;
+  root.dataset.themePref = pref;
+  root.dataset.theme = resolved;
+})();
+  </script>
+  <style data-bundle="styles.css">
+/* TOKENS
+   Primitive → semantic tokens with light + dark parity (WCAG AA >= 4.5:1).
+   Responsive breakpoints: 980px and 620px. */
+:root {
+  color-scheme: light;
+  --ink-950: #10231f;
+  --ink-800: #29433c;
+  --ink-650: #425b54;
+  --paper-50: #f4f8f7;
+  --paper-0: #ffffff;
+  --paper-100: #edf3f1;
+  --green-800: #0e4a3e;
+  --green-700: #146353;
+  --green-100: #dff1eb;
+  --amber-700: #7a4308;
+  --amber-100: #fff0cf;
+  --blue-700: #144985;
+  --blue-100: #e4f0ff;
+  --red-700: #a12b32;
+  --red-800: #872026;
+  --red-text: #942229;
+  --red-100: #fde8e9;
+  --line-200: #c7d8d3;
+  --focus-500: #1c6ed2;
+  --white: #ffffff;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  --font-xs: 0.8125rem;
+  --font-sm: 0.875rem;
+  --font-base: 1rem;
+  --font-lg: 1.125rem;
+  --font-xl: 1.45rem;
+  --font-2xl: clamp(1.65rem, 3.6vw, 2.6rem);
+  --line-tight: 1.25;
+  --line-normal: 1.55;
+
+  --radius-sm: 0.4rem;
+  --radius-md: 0.7rem;
+  --radius-lg: 1rem;
+  --shadow-panel: 0 0.5rem 1.5rem rgb(16 35 31 / 0.08);
+  --border: 1px;
+  --control-min: 2.5rem;
+  --content-max: 96rem;
+  --measure-readable: 52rem;
+  --textarea-min: 6.25rem;
+  --form-column-min: 18rem;
+  --field-error-min: 1.2em;
+  --weight-bold: 700;
+  --disabled-opacity: 0.55;
+  --layer-skip: 10;
+  --accessibility-pixel: 1px;
+  --accessibility-clip: 50%;
+  --layout-form-share: 0.78fr;
+  --layout-list-share: 1.22fr;
+  --metrics-columns-wide: 4;
+  --metrics-columns-mid: 2;
+  --field-columns-wide: 2;
+  --motion-fast: 140ms;
+  --ease: ease-out;
+
+  --color-text: var(--ink-950);
+  --color-muted: var(--ink-650);
+  --color-bg: var(--paper-50);
+  --color-panel: var(--paper-0);
+  --color-subtle: var(--paper-100);
+  --color-accent: var(--green-700);
+  --color-action: var(--green-700);
+  --color-action-hover: var(--green-800);
+  --color-on-action: var(--white);
+  --color-soft: var(--green-100);
+  --color-soft-text: var(--green-800);
+  --color-border: var(--line-200);
+  --color-warning: var(--amber-700);
+  --color-warning-bg: var(--amber-100);
+  --color-info: var(--blue-700);
+  --color-info-bg: var(--blue-100);
+  --color-danger: var(--red-700);
+  --color-danger-hover: var(--red-800);
+  --color-danger-text: var(--red-text);
+  --color-danger-bg: var(--red-100);
+  --color-focus: var(--focus-500);
+  --color-chart-line: var(--green-700);
+  --color-chart-ref: var(--ink-650);
+  --color-chart-bar-secondary: var(--blue-700);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-text: #e8f1ee;
+    --color-muted: #9db5ae;
+    --color-bg: #0c1412;
+    --color-panel: #131f1c;
+    --color-subtle: #1a2925;
+    --color-accent: #4cd4b3;
+    --color-action: #15735f;
+    --color-action-hover: #105c4c;
+    --color-on-action: #ffffff;
+    --color-soft: #1a332d;
+    --color-soft-text: #c9ece3;
+    --color-border: #2c423c;
+    --color-warning: #f7ca6e;
+    --color-warning-bg: #36270c;
+    --color-info: #9cc7ff;
+    --color-info-bg: #152b47;
+    --color-danger: #bd3139;
+    --color-danger-hover: #9f252c;
+    --color-danger-text: #ff9ca2;
+    --color-danger-bg: #351619;
+    --color-focus: #6cb4ff;
+    --color-chart-line: #4cd4b3;
+    --color-chart-ref: #9db5ae;
+    --color-chart-bar-secondary: #6cb4ff;
+    --shadow-panel: 0 0.5rem 1.5rem rgb(0 0 0 / 0.35);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-text: #e8f1ee;
+  --color-muted: #9db5ae;
+  --color-bg: #0c1412;
+  --color-panel: #131f1c;
+  --color-subtle: #1a2925;
+  --color-accent: #4cd4b3;
+  --color-action: #15735f;
+  --color-action-hover: #105c4c;
+  --color-on-action: #ffffff;
+  --color-soft: #1a332d;
+  --color-soft-text: #c9ece3;
+  --color-border: #2c423c;
+  --color-warning: #f7ca6e;
+  --color-warning-bg: #36270c;
+  --color-info: #9cc7ff;
+  --color-info-bg: #152b47;
+  --color-danger: #bd3139;
+  --color-danger-hover: #9f252c;
+  --color-danger-text: #ff9ca2;
+  --color-danger-bg: #351619;
+  --color-focus: #6cb4ff;
+  --color-chart-line: #4cd4b3;
+  --color-chart-ref: #9db5ae;
+  --color-chart-bar-secondary: #6cb4ff;
+  --shadow-panel: 0 0.5rem 1.5rem rgb(0 0 0 / 0.35);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after { transition: none !important; }
+html {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  font-size: var(--font-base);
+  line-height: var(--line-normal);
+}
+body { margin: 0; min-width: 0; overflow-x: clip; }
+button, input, textarea, select { color: inherit; font: inherit; }
+button, input, select { min-height: var(--control-min); }
+button {
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-action);
+  color: var(--color-on-action);
+  cursor: pointer;
+  padding: var(--space-2) var(--space-4);
+  transition: background-color var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease);
+}
+button:hover:not([disabled]) { background: var(--color-action-hover); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+button[disabled], input[disabled], textarea[disabled], select[disabled] {
+  cursor: not-allowed;
+  opacity: var(--disabled-opacity);
+}
+input, textarea, select {
+  width: 100%;
+  min-width: 0;
+  border: var(--border) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-subtle);
+  color: var(--color-text);
+  padding: var(--space-2) var(--space-3);
+}
+textarea { min-height: var(--textarea-min); resize: vertical; }
+label { display: block; font-weight: var(--weight-bold); margin-top: var(--space-4); margin-bottom: var(--space-1); }
+h1, h2, h3, p { margin-top: 0; }
+h1 { font-size: var(--font-2xl); line-height: var(--line-tight); margin-bottom: var(--space-2); }
+h2 { font-size: var(--font-xl); line-height: var(--line-tight); margin-bottom: var(--space-2); }
+h3 { font-size: var(--font-lg); line-height: var(--line-tight); }
+small, .status, .hint-text, .shortcut-hint { color: var(--color-muted); font-size: var(--font-sm); }
+.shortcut-hint { margin: var(--space-2) 0 0; }
+
+.skip-link {
+  position: absolute;
+  left: var(--space-3);
+  top: calc(-1 * var(--space-7));
+  background: var(--color-panel);
+  color: var(--color-text);
+  border: var(--border) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  z-index: var(--layer-skip);
+}
+.skip-link:focus { top: var(--space-3); }
+
+.topbar {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-5) var(--space-5);
+  display: flex;
+  gap: var(--space-5);
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.brand-block { min-width: 0; }
+.topbar p { max-width: var(--measure-readable); color: var(--color-muted); margin-bottom: 0; }
+.topbar-right {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: end;
+  min-width: 0;
+}
+.status-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+.topbar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: flex-end;
+}
+.theme-switcher {
+  display: inline-flex;
+  border: var(--border) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--color-panel);
+}
+.theme-switcher button {
+  background: transparent;
+  color: var(--color-text);
+  border-radius: 0;
+  padding: var(--space-1) var(--space-3);
+  min-height: 2.25rem;
+  font-size: var(--font-sm);
+}
+.theme-switcher button[aria-pressed="true"] {
+  background: var(--color-action);
+  color: var(--color-on-action);
+}
+.tz-control {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+.tz-label {
+  margin: 0;
+  font-size: var(--font-sm);
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+.tz-control select {
+  width: auto;
+  max-width: 15rem;
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-sm);
+  background: var(--color-panel);
+}
+
+.badge {
+  background: var(--color-soft);
+  border-radius: var(--radius-sm);
+  color: var(--color-soft-text);
+  padding: var(--space-1) var(--space-3);
+  font-weight: var(--weight-bold);
+  font-size: var(--font-sm);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.badge-neutral { background: var(--color-panel); color: var(--color-muted); border: var(--border) solid var(--color-border); }
+.badge-warning { background: var(--color-warning-bg); color: var(--color-warning); }
+.badge-info { background: var(--color-info-bg); color: var(--color-info); }
+.badge-draft { background: var(--color-warning-bg); color: var(--color-warning); font-size: var(--font-xs); }
+
+.workspace {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 0 var(--space-5) var(--space-7);
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(var(--metrics-columns-wide), minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+.metrics article, .panel {
+  background: var(--color-panel);
+  border: var(--border) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  min-width: 0;
+}
+.metrics article { padding: var(--space-4); display: grid; gap: var(--space-1); }
+.metrics strong { color: var(--color-accent); font-size: var(--font-xl); line-height: var(--line-tight); }
+.metrics span { font-weight: var(--weight-bold); }
+.panel { padding: var(--space-5); margin-bottom: var(--space-5); }
+
+.quarantine-panel {
+  border-color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+.quarantine-panel h2, .quarantine-reason { color: var(--color-danger-text); }
+.quarantine-reason { font-weight: var(--weight-bold); overflow-wrap: anywhere; }
+
+.action-panel { display: grid; gap: var(--space-3); }
+.button-row { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.button-secondary {
+  background: var(--color-soft);
+  color: var(--color-soft-text);
+  border: var(--border) solid var(--color-border);
+}
+.button-secondary:hover:not([disabled]) { background: var(--color-border); }
+.button-danger { background: var(--color-danger); color: var(--color-on-action); }
+.button-danger:hover:not([disabled]) { background: var(--color-danger-hover); }
+.button-compact { padding: var(--space-1) var(--space-3); width: auto; flex: 0 0 auto; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(min(100%, var(--form-column-min)), var(--layout-form-share)) minmax(0, var(--layout-list-share));
+  gap: var(--space-5);
+  align-items: start;
+}
+.form-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--field-columns-wide), minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.field-error {
+  min-height: var(--field-error-min);
+  margin: var(--space-1) 0 0;
+  color: var(--color-danger-text);
+  font-size: var(--font-sm);
+  overflow-wrap: anywhere;
+}
+.form-banner-error:empty { min-height: 0; margin: 0; }
+.form-banner-error:not(:empty) {
+  background: var(--color-danger-bg);
+  border: var(--border) solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+[aria-invalid="true"] { border-color: var(--color-danger); background: var(--color-danger-bg); }
+.notice-box {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  border: var(--border) solid var(--color-warning);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  font-size: var(--font-sm);
+  font-weight: var(--weight-bold);
+}
+
+.calibration-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+.cal-card {
+  background: var(--color-subtle);
+  border: var(--border) solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  min-width: 0;
+}
+.cal-card-wide { grid-column: span 2; }
+.cal-card h3 { margin-bottom: var(--space-2); font-size: var(--font-base); }
+.cal-kpi-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: baseline;
+  margin-bottom: var(--space-2);
+}
+.cal-kpi { font-size: var(--font-xl); font-weight: var(--weight-bold); color: var(--color-accent); }
+.cal-sub { color: var(--color-muted); font-size: var(--font-sm); }
+.cal-svg { width: 100%; height: auto; display: block; margin-top: var(--space-2); }
+.cal-bar-group { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+.cal-bar-row { display: grid; gap: var(--space-1); }
+.cal-bar-meta { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--font-sm); }
+.cal-bar-track {
+  height: 0.65rem;
+  background: var(--color-panel);
+  border: var(--border) solid var(--color-border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.cal-bar-fill { height: 100%; background: var(--color-chart-line); border-radius: 999px; }
+.cal-bar-fill-secondary { background: var(--color-chart-bar-secondary); }
+.cal-table-wrap { overflow-x: auto; max-width: 100%; }
+.cal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-sm);
+  margin-top: var(--space-2);
+}
+.cal-table th, .cal-table td {
+  text-align: left;
+  padding: var(--space-2);
+  border-bottom: var(--border) solid var(--color-border);
+  white-space: nowrap;
+}
+.cal-table th { color: var(--color-muted); font-weight: var(--weight-bold); }
+.cal-bucket-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(min(100%, 14rem), 0.9fr);
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.filters { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.filters button {
+  background: var(--color-soft);
+  color: var(--color-soft-text);
+  border: var(--border) solid var(--color-border);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-sm);
+}
+.filters button[aria-pressed="true"] {
+  background: var(--color-action);
+  color: var(--color-on-action);
+  border-color: var(--color-action);
+}
+
+.queue-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(min(100%, 11rem), 13rem);
+  gap: var(--space-3);
+  margin: var(--space-3) 0 var(--space-4);
+  align-items: center;
+}
+.search-field { display: flex; gap: var(--space-2); align-items: center; min-width: 0; }
+.sort-field { min-width: 0; }
+
+.decision-list { display: grid; gap: var(--space-3); }
+.decision-card {
+  border: var(--border) solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  background: var(--color-panel);
+  min-width: 0;
+}
+.decision-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--space-3);
+}
+.decision-card header > div { min-width: 0; flex: 1 1 auto; }
+.decision-card h3, .decision-card p {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.decision-card p { color: var(--color-muted); margin-bottom: var(--space-2); }
+.decision-card dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0;
+}
+.decision-card dt { color: var(--color-muted); }
+.decision-card dd { margin: 0; overflow-wrap: anywhere; word-break: break-word; }
+
+.status-pill {
+  flex: 0 0 auto;
+  font-size: var(--font-sm);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+.status-open { color: var(--color-accent); background: var(--color-soft); }
+.status-overdue { color: var(--color-danger-text); background: var(--color-danger-bg); }
+.status-resolved { color: var(--color-muted); background: var(--color-subtle); }
+
+.version-history {
+  margin-top: var(--space-3);
+  border: var(--border) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-subtle);
+  padding: var(--space-2) var(--space-3);
+}
+.version-history summary {
+  cursor: pointer;
+  font-weight: var(--weight-bold);
+  font-size: var(--font-sm);
+  color: var(--color-text);
+  padding: var(--space-1) 0;
+}
+.version-list {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.version-item {
+  border-top: var(--border) solid var(--color-border);
+  padding-top: var(--space-2);
+  font-size: var(--font-sm);
+  overflow-wrap: anywhere;
+}
+.version-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-1);
+}
+.delta-pill {
+  font-size: var(--font-xs);
+  font-weight: var(--weight-bold);
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-info-bg);
+  color: var(--color-info);
+}
+
+.pagination-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: var(--border) solid var(--color-border);
+}
+.page-info { color: var(--color-muted); font-size: var(--font-sm); }
+
+.review-form, .confirm-box {
+  background: var(--color-subtle);
+  border: var(--border) solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  margin-top: var(--space-4);
+}
+.confirm-box { background: var(--color-danger-bg); border-color: var(--color-danger); }
+.empty-state {
+  text-align: center;
+  color: var(--color-muted);
+  border: var(--border) dashed var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-6) var(--space-4);
+}
+.empty-compact { padding: var(--space-4); text-align: left; }
+.empty-actions { justify-content: center; }
+
+.legacy-note {
+  border-top: var(--border) solid var(--color-border);
+  padding-top: var(--space-4);
+  margin-top: var(--space-4);
+}
+.legacy-note pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--color-subtle);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  border: var(--border) solid var(--color-border);
+}
+.visually-hidden {
+  position: absolute;
+  width: var(--accessibility-pixel);
+  height: var(--accessibility-pixel);
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(var(--accessibility-clip));
+  white-space: nowrap;
+}
+
+@media (max-width: 980px) {
+  .metrics { grid-template-columns: repeat(var(--metrics-columns-mid), minmax(0, 1fr)); }
+  .layout, .calibration-grid, .cal-bucket-layout { grid-template-columns: 1fr; }
+  .cal-card-wide { grid-column: span 1; }
+  .topbar { flex-direction: column; }
+  .topbar-right { justify-items: start; width: 100%; }
+  .status-stack, .topbar-controls { justify-content: flex-start; }
+}
+
+@media (max-width: 620px) {
+  .topbar { padding: var(--space-5) var(--space-4) var(--space-4); gap: var(--space-3); }
+  .workspace { padding: 0 var(--space-4) var(--space-6); }
+  .metrics, .field-grid, .queue-toolbar { grid-template-columns: 1fr; }
+  .section-heading, .decision-card header { flex-direction: column; }
+  .panel { padding: var(--space-4); }
+  .button-row button { width: 100%; }
+  .filters button, .theme-switcher button, .button-compact { width: auto; }
+  .decision-card dl { grid-template-columns: 1fr; }
+  .tz-control { width: 100%; }
+  .tz-control select { max-width: none; flex: 1 1 auto; }
+  .pagination-bar { justify-content: center; }
+  .cal-table th, .cal-table td { padding: var(--space-1); font-size: var(--font-xs); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">跳到工作区</a>
+  <header class="topbar">
+    <div class="brand-block">
+      <h1>决策复查工作台</h1>
+      <p>本机离线优先 · 零遥测。先写下可检验问题与事前概率，到期后再追加实际结果，原预测版本永久保留。</p>
+    </div>
+    <div class="topbar-right">
+      <div class="status-stack">
+        <span id="offlineBadge" class="badge badge-neutral">离线优先 · 零外部请求</span>
+        <span id="todayBadge" class="badge"></span>
+        <span id="simBadge" class="badge badge-info" hidden>模拟日期沙盒（不修改真实账本）</span>
+        <span id="sampleBadge" class="badge badge-warning" hidden>当前数据：包含合成示例</span>
+      </div>
+      <div class="topbar-controls">
+        <div class="theme-switcher" role="group" aria-label="外观主题">
+          <button type="button" data-theme-choice="system" aria-pressed="true">跟随系统</button>
+          <button type="button" data-theme-choice="light" aria-pressed="false">浅色</button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false">深色</button>
+        </div>
+        <div class="tz-control">
+          <label for="timeZoneSelect" class="tz-label">时区</label>
+          <select id="timeZoneSelect" aria-label="日历时区"></select>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="workspace" class="workspace">
+    <section id="quarantinePanel" class="panel quarantine-panel" hidden role="alert" aria-labelledby="quarantineTitle">
+      <h2 id="quarantineTitle">只读隔离恢复模式（已保护原始数据）</h2>
+      <p id="quarantineLead">检测到已保存数据无法通过当前校验。为防止静默覆盖丢失记录，页面已锁定写入并将原始数据保留在隔离区。</p>
+      <p id="quarantineReason" class="quarantine-reason"></p>
+      <div class="button-row">
+        <button id="quarantineExportJson" type="button">导出原始未解析备份 (.json)</button>
+        <button id="quarantineExportTxt" type="button" class="button-secondary">导出原始文本 (.txt)</button>
+        <button id="quarantineRemoveToday" type="button" class="button-secondary" hidden>移除 ?today= 参数并重试</button>
+        <button id="quarantineRetry" type="button" class="button-secondary">重新尝试读取</button>
+        <button id="quarantineResetTrigger" type="button" class="button-danger">从空白状态重新开始</button>
+      </div>
+      <div id="quarantineResetBox" class="confirm-box" hidden>
+        <p id="quarantineResetWarning">建议先导出原始未解析备份。确认后将清除损坏存储并从空白账本开始（此操作不可撤销）。</p>
+        <div class="button-row">
+          <button id="quarantineResetConfirm" type="button" class="button-danger">二次确认：清除损坏数据并重置</button>
+          <button id="quarantineResetCancel" type="button" class="button-secondary">取消操作</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="metrics" aria-label="统计口径">
+      <article><strong id="totalMetric">0</strong><span>全部决策</span><small>包含待复查和已复查</small></article>
+      <article><strong id="dueMetric">0</strong><span>到期未复查</span><small>复查日早于或等于基准日</small></article>
+      <article><strong id="resolvedMetric">0</strong><span>已复查</span><small>仅有二元实际结果的记录</small></article>
+      <article><strong id="brierMetric">—</strong><span>真实记录 Brier 分数</span><small id="brierHelp">无已复查的用户记录；合成示例不进入统计</small></article>
+    </section>
+
+    <section id="calibrationPanel" class="panel calibration-panel" aria-labelledby="calibrationTitle">
+      <div class="section-heading">
+        <div>
+          <h2 id="calibrationTitle">校准仪表盘</h2>
+          <p id="calibrationSubtitle">仅统计已复查的用户真实记录（origin=user）；合成示例与未复查记录自动排除。</p>
+        </div>
+      </div>
+      <div id="calibrationEmpty" class="empty-state empty-compact">
+        <strong>暂无已复查的用户真实记录</strong>
+        <p>完成至少 1 条真实决策的结果复查后，这里将自动计算 Brier 相对 0.250 随机基线的提升（BSS）、平均预测与实际发生率对比、概率分桶校准表及主要偏差分布。</p>
+      </div>
+      <div id="calibrationContent" class="calibration-grid" hidden>
+        <div id="brierBaselineCard" class="cal-card"></div>
+        <div id="calibrationRatesCard" class="cal-card"></div>
+        <div id="calibrationBucketsCard" class="cal-card cal-card-wide"></div>
+        <div id="calibrationBiasCard" class="cal-card cal-card-wide"></div>
+      </div>
+    </section>
+
+    <section id="actionPanel" class="panel action-panel" aria-labelledby="actionsTitle" aria-busy="false">
+      <div>
+        <h2 id="actionsTitle">数据与恢复</h2>
+        <p>数据只保存在此浏览器（仅读写本应用专属键，不影响同域其他应用）。重要记录请定期导出 JSON 备份；单次导入上限 10 MB。</p>
+      </div>
+      <div class="button-row">
+        <button id="loadSample" type="button" class="button-secondary">载入合成示例</button>
+        <button id="importTrigger" type="button" class="button-secondary">导入 JSON 备份</button>
+        <input id="importFile" class="visually-hidden" type="file" accept="application/json,.json" tabindex="-1">
+        <button id="exportJson" type="button">导出全部数据 JSON</button>
+        <button id="exportMarkdown" type="button">导出决策记录 Markdown</button>
+        <button id="clearAll" type="button" class="button-danger">清空全部本机数据</button>
+      </div>
+      <p id="exportHint" class="hint-text" hidden></p>
+      <div id="pendingAction" class="confirm-box" hidden role="region" aria-live="polite">
+        <p id="pendingMessage"></p>
+        <div class="button-row">
+          <button id="confirmAction" type="button" class="button-danger">确认替换</button>
+          <button id="cancelAction" type="button" class="button-secondary">取消操作</button>
+        </div>
+      </div>
+      <div id="permissionNotice" class="notice-box" hidden role="alert"></div>
+      <p id="storageStatus" class="status" role="status" aria-live="polite">正在加载本机记录…</p>
+    </section>
+
+    <div class="layout">
+      <section class="panel" aria-labelledby="newTitle">
+        <div class="form-heading">
+          <h2 id="newTitle">记录事前预测</h2>
+          <span id="draftBadge" class="badge badge-draft" hidden>草稿已暂存</span>
+        </div>
+        <p>概率可以是 0% 或 100%，但必须写清理由。保存后修改会形成新版本，旧版本完整保留。</p>
+        <form id="decisionForm" novalidate>
+          <p id="formError" class="field-error form-banner-error" role="alert"></p>
+          <label for="title">标题</label>
+          <input id="title" name="title" maxlength="200" required aria-describedby="titleError">
+          <p class="field-error" id="titleError" role="alert"></p>
+          <label for="question">可检验问题</label>
+          <textarea id="question" name="question" maxlength="1000" required aria-describedby="questionError"></textarea>
+          <p class="field-error" id="questionError" role="alert"></p>
+          <div class="field-grid">
+            <div>
+              <label for="probability">事前概率（0–100%）</label>
+              <input id="probability" name="probability" type="number" min="0" max="100" step="1" required aria-describedby="probabilityError">
+              <p class="field-error" id="probabilityError" role="alert"></p>
+            </div>
+            <div>
+              <label for="dueDate">复查日期</label>
+              <input id="dueDate" name="dueDate" type="date" required aria-describedby="dueDateError">
+              <p class="field-error" id="dueDateError" role="alert"></p>
+            </div>
+          </div>
+          <label for="reasons">当时的理由</label>
+          <textarea id="reasons" name="reasons" maxlength="4000" required aria-describedby="reasonsError"></textarea>
+          <p class="field-error" id="reasonsError" role="alert"></p>
+          <label for="evidence">当时可得的证据（可空）</label>
+          <textarea id="evidence" name="evidence" maxlength="4000" aria-describedby="evidenceError"></textarea>
+          <p class="field-error" id="evidenceError" role="alert"></p>
+          <p class="shortcut-hint">快捷键：Cmd/Ctrl + Enter 提交；Esc 取消修订（已保护中文输入法选词）。</p>
+          <div class="button-row">
+            <button id="submitDecision" type="submit">保存事前预测</button>
+            <button id="cancelEdit" type="button" class="button-secondary" hidden>取消修改</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="queueTitle">
+        <div class="section-heading">
+          <div>
+            <h2 id="queueTitle">复查队列</h2>
+            <p id="queueSummary">尚无记录。</p>
+          </div>
+          <div class="filters" role="group" aria-label="筛选决策">
+            <button type="button" data-filter="all" aria-pressed="true">全部</button>
+            <button type="button" data-filter="overdue" aria-pressed="false">到期</button>
+            <button type="button" data-filter="open" aria-pressed="false">未到期</button>
+            <button type="button" data-filter="resolved" aria-pressed="false">已复查</button>
+          </div>
+        </div>
+        <div class="queue-toolbar">
+          <div class="search-field">
+            <label for="searchInput" class="visually-hidden">搜索决策记录</label>
+            <input id="searchInput" type="search" placeholder="搜索标题、问题、理由、结论或偏差…" autocomplete="off">
+            <button id="clearSearch" type="button" class="button-secondary button-compact" hidden>清空</button>
+          </div>
+          <div class="sort-field">
+            <label for="sortSelect" class="visually-hidden">排序方式</label>
+            <select id="sortSelect" aria-label="排序方式">
+              <option value="due-asc">按复查日优先</option>
+              <option value="newest">按创建时间最新</option>
+              <option value="prob-desc">按事前概率从高到低</option>
+              <option value="prob-asc">按事前概率从低到高</option>
+            </select>
+          </div>
+        </div>
+        <div id="decisionList" class="decision-list" aria-busy="false"></div>
+        <nav id="paginationBar" class="pagination-bar" hidden aria-label="复查队列分页">
+          <button id="prevPage" type="button" class="button-secondary">上一页</button>
+          <span id="pageInfo" class="page-info"></span>
+          <button id="nextPage" type="button" class="button-secondary">下一页</button>
+        </nav>
+        <div id="emptyState" class="empty-state">
+          <strong id="emptyStateTitle">还没有决策记录</strong>
+          <p id="emptyStateDesc">先在左侧写下一条可检验问题、概率和复查日期。也可以载入合成示例查看完整流程。</p>
+          <div id="emptyStateActions" class="button-row empty-actions" hidden>
+            <button id="resetFiltersBtn" type="button" class="button-secondary">清除筛选与搜索 · 显示全部</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section id="legacyPanel" class="panel" hidden aria-labelledby="legacyTitle">
+      <h2 id="legacyTitle">旧版原文记录（v1 兼容迁移）</h2>
+      <p>检测到旧版自由文本存储（decision-lab-20261026-v1）中的 before / after 原文。导入后只作为原文存档，不生成概率、日期或实际结果，也不进入校准统计。</p>
+      <div class="button-row">
+        <button id="migrateLegacy" type="button">导入旧版原文</button>
+        <button id="dismissLegacy" type="button" class="button-secondary">本次忽略</button>
+      </div>
+      <div id="legacyList"></div>
+    </section>
+  </main>
+
+  <template id="reviewTemplate">
+    <form class="review-form" novalidate>
+      <h3>追加实际结果</h3>
+      <p>只有能明确判断“发生”或“未发生”时才保存。结果仍未知时，请保留在复查队列，不进入校准统计。</p>
+      <div class="field-grid">
+        <div>
+          <label data-for="outcome">实际结果</label>
+          <select name="outcome" data-field="outcome">
+            <option value="">请选择</option>
+            <option value="1">发生</option>
+            <option value="0">未发生</option>
+          </select>
+        </div>
+        <div>
+          <label data-for="reviewedOn">复查日期</label>
+          <input name="reviewedOn" data-field="reviewedOn" type="date">
+        </div>
+      </div>
+      <label data-for="summary">复查结论</label>
+      <textarea name="summary" data-field="summary" maxlength="4000"></textarea>
+      <label data-for="bias">偏差分类</label>
+      <select name="bias" data-field="bias"></select>
+      <label data-for="nextTest">下一次检验（可空）</label>
+      <textarea name="nextTest" data-field="nextTest" maxlength="4000"></textarea>
+      <p class="field-error form-error" data-error role="alert"></p>
+      <p class="shortcut-hint">草稿会自动暂存到当前浏览器会话。Cmd/Ctrl + Enter 提交；Esc 取消。</p>
+      <div class="button-row">
+        <button type="submit">保存实际结果</button>
+        <button type="button" data-cancel-review class="button-secondary">取消操作</button>
+      </div>
+    </form>
+  </template>
+
+  <script data-bundle="core.js">
+'use strict';
+
+(function init(root) {
+  const VERSION = 2;
+  const STORAGE_KEY = 'decisionReviewWorkbench.v2';
+  const SIM_STORAGE_KEY = 'decisionReviewWorkbench.sim.v2';
+  const DRAFT_KEY = 'decisionReviewWorkbench.draft.v2';
+  const THEME_KEY = 'decisionReviewWorkbench.theme';
+  const TIME_ZONE_KEY = 'decisionReviewWorkbench.timeZone';
+  const LEGACY_KEY = 'decision-lab-20261026-v1';
+  const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+  const PAGE_SIZE = 25;
+  const BASELINE_BRIER = 0.25;
+  const PRESET_TIME_ZONES = ['UTC', 'Etc/GMT-8', 'America/New_York', 'Europe/London', 'Asia/Tokyo'];
+  const BIASES = ['未判断', '信息遗漏', '执行偏差', '过度自信', '锚定', '结果偏差', '外部变化', '其他'];
+  const CALIBRATION_BUCKETS = [
+    { label: '0–19%', min: 0, max: 19 },
+    { label: '20–39%', min: 20, max: 39 },
+    { label: '40–59%', min: 40, max: 59 },
+    { label: '60–79%', min: 60, max: 79 },
+    { label: '80–100%', min: 80, max: 100 }
+  ];
+
+  function isPlainObject(value) {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function isValidTimeZone(timeZone) {
+    if (typeof timeZone !== 'string' || !timeZone.trim()) return false;
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone }).format(new Date(0));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function defaultTimeZone() {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (tz && isValidTimeZone(tz)) return tz;
+    } catch (_) {
+      // Fallback to UTC when Intl timezone resolution is unavailable.
+    }
+    return 'UTC';
+  }
+
+  function normalizeTimeZone(timeZone) {
+    if (timeZone === undefined || timeZone === null || timeZone === '') return defaultTimeZone();
+    return isValidTimeZone(timeZone) ? timeZone : null;
+  }
+
+  function isDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+  }
+
+  function isIso(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)) return false;
+    const date = new Date(value);
+    return !Number.isNaN(date.valueOf()) && date.toISOString().replace('.000Z', 'Z') === value.replace('.000Z', 'Z');
+  }
+
+  function calendarDay(timestamp, timeZone) {
+    if (!isIso(timestamp)) return null;
+    const tz = normalizeTimeZone(timeZone);
+    if (!tz) return null;
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date(timestamp));
+    const values = Object.fromEntries(parts.filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]));
+    return `${values.year}-${values.month}-${values.day}`;
+  }
+
+  function text(value, max) {
+    return typeof value === 'string' && value.trim().length > 0 && value.length <= max;
+  }
+
+  function uniqueIds(items) {
+    if (!Array.isArray(items) || !items.every(isPlainObject)) return false;
+    const ids = items.map((item) => item.id);
+    return ids.length === new Set(ids).size;
+  }
+
+  function validateForecast(value) {
+    if (!isPlainObject(value)) return '预测版本必须是对象。';
+    if (!Number.isInteger(value.probability) || value.probability < 0 || value.probability > 100) return '概率必须是 0–100 的整数。';
+    if (!isDate(value.dueDate)) return '复查日期无效。';
+    if (!text(value.reasons, 4000)) return '预测理由须为 1–4000 字。';
+    if (typeof value.evidence !== 'string' || value.evidence.length > 4000) return '事前证据不能超过 4000 字。';
+    if (!isIso(value.createdAt)) return '预测版本时间无效。';
+    return null;
+  }
+
+  function validateReview(value) {
+    if (value === null) return null;
+    if (!isPlainObject(value)) return '结果复查必须是对象。';
+    if (value.outcome !== 0 && value.outcome !== 1) return '实际结果只能是发生或未发生。';
+    if (!isDate(value.reviewedOn)) return '复查日期无效。';
+    if (!isIso(value.reviewedAt)) return '复查写入时间无效。';
+    if (!text(value.summary, 4000)) return '复查结论须为 1–4000 字。';
+    if (!BIASES.includes(value.bias)) return '偏差分类无效。';
+    if (typeof value.nextTest !== 'string' || value.nextTest.length > 4000) return '下一次检验不能超过 4000 字。';
+    return null;
+  }
+
+  function validateDecision(value, today, now, timeZone) {
+    const tz = normalizeTimeZone(timeZone);
+    if (!tz) return '时区设置无效。';
+    if (!isPlainObject(value)) return '决策必须是对象。';
+    if (!text(value.id, 120)) return '决策编号无效。';
+    if (value.origin !== 'user' && value.origin !== 'synthetic') return '记录来源必须是 user 或 synthetic。';
+    if (!text(value.title, 200)) return '标题须为 1–200 字。';
+    if (!text(value.question, 1000)) return '可检验问题须为 1–1000 字。';
+    if (!isIso(value.createdAt)) return '创建时间无效。';
+    if (Date.parse(value.createdAt) > Date.parse(now)) return '创建时间不能晚于当前时间。';
+    if (!Array.isArray(value.forecastVersions) || value.forecastVersions.length < 1 || value.forecastVersions.length > 50) return '预测版本须为 1–50 条。';
+    let previous = value.createdAt;
+    for (const forecast of value.forecastVersions) {
+      const error = validateForecast(forecast);
+      if (error) return error;
+      if (Date.parse(forecast.createdAt) < Date.parse(previous)) return '预测版本时间顺序无效。';
+      if (Date.parse(forecast.createdAt) > Date.parse(now)) return '预测版本时间不能晚于当前时间。';
+      previous = forecast.createdAt;
+    }
+    const reviewError = validateReview(value.review);
+    if (reviewError) return reviewError;
+    if (value.review) {
+      if (value.review.reviewedOn > today) return '复查日期不能晚于基准日。';
+      const minReviewDay = calendarDay(previous, tz);
+      if (!minReviewDay || value.review.reviewedOn < minReviewDay) return `复查日期不能早于最后预测版本的日历日（${tz}）。`;
+      if (Date.parse(value.review.reviewedAt) < Date.parse(previous)) return '复查写入时间不能早于最后一个预测版本。';
+      if (Date.parse(value.review.reviewedAt) > Date.parse(now)) return '复查写入时间不能晚于当前时间。';
+    }
+    return null;
+  }
+
+  function validateLegacyNote(value) {
+    return isPlainObject(value) && text(value.id, 120) && isIso(value.importedAt) &&
+      typeof value.before === 'string' && value.before.length <= 20000 &&
+      typeof value.after === 'string' && value.after.length <= 20000;
+  }
+
+  function structuredCloneSafe(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function validateState(input, today, now = new Date().toISOString(), timeZone) {
+    const tz = normalizeTimeZone(timeZone);
+    if (!tz) return { ok: false, error: '校验时区无效。' };
+    const effectiveToday = today || calendarDay(now, tz);
+    if (!isDate(effectiveToday) || !isIso(now)) return { ok: false, error: '校验基准时间无效。' };
+    if (!isPlainObject(input)) return { ok: false, error: '备份根对象无效。' };
+    if (input.version !== VERSION) return { ok: false, error: `只接受版本 ${VERSION} 的备份。` };
+    if (typeof input.isSample !== 'boolean') return { ok: false, error: '示例标记无效。' };
+    if (!Array.isArray(input.decisions) || input.decisions.length > 5000) return { ok: false, error: '决策列表无效或超过 5000 条。' };
+    if (!input.decisions.every(isPlainObject)) return { ok: false, error: '决策列表包含无效条目。' };
+    if (!uniqueIds(input.decisions)) return { ok: false, error: '决策编号重复。' };
+    for (const decision of input.decisions) {
+      const error = validateDecision(decision, effectiveToday, now, tz);
+      if (error) return { ok: false, error: `决策 ${decision && decision.id ? decision.id : '未知'}：${error}` };
+    }
+    const legacyNotes = input.legacyNotes === undefined ? [] : input.legacyNotes;
+    if (!Array.isArray(legacyNotes) || legacyNotes.length > 100 || !legacyNotes.every(isPlainObject) || !uniqueIds(legacyNotes) || !legacyNotes.every(validateLegacyNote)) {
+      return { ok: false, error: '旧版原文记录无效、重复或超过 100 条。' };
+    }
+    if (legacyNotes.some((note) => Date.parse(note.importedAt) > Date.parse(now))) return { ok: false, error: '旧版原文导入时间不能晚于当前时间。' };
+    const decisions = structuredCloneSafe(input.decisions);
+    return { ok: true, value: { version: VERSION, isSample: decisions.some((item) => item.origin === 'synthetic'), decisions, legacyNotes: structuredCloneSafe(legacyNotes) } };
+  }
+
+  function emptyState() {
+    return { version: VERSION, isSample: false, decisions: [], legacyNotes: [] };
+  }
+
+  function makeId(prefix, now, random) {
+    return `${prefix}-${now.replace(/\D/g, '').slice(0, 17)}-${random}`;
+  }
+
+  function numericInput(value) {
+    if (typeof value === 'number') return Number.isInteger(value) ? value : NaN;
+    if (typeof value !== 'string') return NaN;
+    const trimmed = value.trim();
+    if (!/^\d+$/.test(trimmed)) return NaN;
+    return Number(trimmed);
+  }
+
+  function createDecision(input, now = new Date().toISOString(), random = '0001', timeZone) {
+    const tz = normalizeTimeZone(timeZone);
+    if (!tz) return { ok: false, error: '时区设置无效。' };
+    const decision = {
+      id: makeId('decision', now, random),
+      origin: 'user',
+      title: String(input.title || '').trim(),
+      question: String(input.question || '').trim(),
+      createdAt: now,
+      forecastVersions: [{
+        probability: numericInput(input.probability),
+        dueDate: input.dueDate,
+        reasons: String(input.reasons || '').trim(),
+        evidence: String(input.evidence || '').trim(),
+        createdAt: now
+      }],
+      review: null
+    };
+    const error = validateDecision(decision, calendarDay(now, tz), now, tz);
+    return error ? { ok: false, error } : { ok: true, value: decision };
+  }
+
+  function reviseForecast(decision, input, now = new Date().toISOString(), timeZone) {
+    if (!isPlainObject(decision)) return { ok: false, error: '找不到要修订的决策记录。' };
+    if (decision.review !== null) return { ok: false, error: '已有结果的决策不能修改事前预测。' };
+    const tz = normalizeTimeZone(timeZone);
+    if (!tz) return { ok: false, error: '时区设置无效。' };
+    const next = structuredCloneSafe(decision);
+    next.forecastVersions.push({
+      probability: numericInput(input.probability),
+      dueDate: input.dueDate,
+      reasons: String(input.reasons || '').trim(),
+      evidence: String(input.evidence || '').trim(),
+      createdAt: now
+    });
+    const error = validateDecision(next, calendarDay(now, tz), now, tz);
+    return error ? { ok: false, error } : { ok: true, value: next };
+  }
+
+  function resolveDecision(decision, input, today, now = new Date().toISOString(), timeZone) {
+    if (!isPlainObject(decision)) return { ok: false, error: '找不到要复查的决策记录。' };
+    if (decision.review !== null) return { ok: false, error: '这条决策已经记录结果。' };
+    const tz = normalizeTimeZone(timeZone);
+    if (!tz) return { ok: false, error: '复查时区无效。' };
+    const effectiveToday = today || calendarDay(now, tz);
+    if (!isDate(effectiveToday) || !isIso(now)) return { ok: false, error: '复查基准时间无效。' };
+    const next = structuredCloneSafe(decision);
+    next.review = {
+      outcome: numericInput(input.outcome),
+      reviewedOn: input.reviewedOn,
+      reviewedAt: now,
+      summary: String(input.summary || '').trim(),
+      bias: input.bias,
+      nextTest: String(input.nextTest || '').trim()
+    };
+    const error = validateDecision(next, effectiveToday, now, tz);
+    return error ? { ok: false, error } : { ok: true, value: next };
+  }
+
+  function activeForecast(decision) {
+    return decision.forecastVersions[decision.forecastVersions.length - 1];
+  }
+
+  function statusOf(decision, today) {
+    if (decision.review) return 'resolved';
+    return activeForecast(decision).dueDate <= today ? 'overdue' : 'open';
+  }
+
+  function filterDecisions(decisions, filter, today) {
+    if (filter === 'all') return decisions.slice();
+    return decisions.filter((decision) => statusOf(decision, today) === filter);
+  }
+
+  function matchesSearch(decision, query) {
+    if (!query) return true;
+    const fields = [decision.id, decision.title, decision.question];
+    decision.forecastVersions.forEach((version) => {
+      fields.push(version.reasons, version.evidence, version.dueDate);
+    });
+    if (decision.review) {
+      fields.push(decision.review.summary, decision.review.bias, decision.review.nextTest, decision.review.reviewedOn);
+    }
+    return fields.some((value) => typeof value === 'string' && value.toLowerCase().includes(query));
+  }
+
+  function queryDecisions(decisions, options = {}) {
+    const filter = options.filter || 'all';
+    const search = String(options.search || '').trim().toLowerCase();
+    const sort = options.sort || 'due-asc';
+    const today = options.today || calendarDay(new Date().toISOString());
+    const filtered = filterDecisions(decisions, filter, today).filter((item) => matchesSearch(item, search));
+    const sorted = filtered.slice();
+    if (sort === 'newest') {
+      sorted.sort((a, b) => (b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id)));
+    } else if (sort === 'prob-desc') {
+      sorted.sort((a, b) => (activeForecast(b).probability - activeForecast(a).probability) || b.createdAt.localeCompare(a.createdAt));
+    } else if (sort === 'prob-asc') {
+      sorted.sort((a, b) => (activeForecast(a).probability - activeForecast(b).probability) || b.createdAt.localeCompare(a.createdAt));
+    } else {
+      sorted.sort((a, b) => {
+        const aResolved = a.review !== null ? 1 : 0;
+        const bResolved = b.review !== null ? 1 : 0;
+        if (aResolved !== bResolved) return aResolved - bResolved;
+        if (aResolved === 1) return b.review.reviewedOn.localeCompare(a.review.reviewedOn) || b.createdAt.localeCompare(a.createdAt);
+        return activeForecast(a).dueDate.localeCompare(activeForecast(b).dueDate) || b.createdAt.localeCompare(a.createdAt);
+      });
+    }
+    return sorted;
+  }
+
+  function calibration(decisions, origin = 'user') {
+    const eligible = decisions.filter((decision) => decision.review !== null && decision.origin === origin);
+    if (!eligible.length) return { count: 0, brier: null, averageProbability: null, outcomeRate: null };
+    const pairs = eligible.map((decision) => ({ probability: activeForecast(decision).probability / 100, outcome: decision.review.outcome }));
+    const sum = (items) => items.reduce((total, item) => total + item, 0);
+    return {
+      count: pairs.length,
+      brier: sum(pairs.map((pair) => (pair.probability - pair.outcome) ** 2)) / pairs.length,
+      averageProbability: sum(pairs.map((pair) => pair.probability)) / pairs.length,
+      outcomeRate: sum(pairs.map((pair) => pair.outcome)) / pairs.length
+    };
+  }
+
+  function calibrationDetails(decisions, origin = 'user') {
+    const base = calibration(decisions, origin);
+    const eligible = decisions.filter((decision) => decision.review !== null && decision.origin === origin);
+    const buckets = CALIBRATION_BUCKETS.map((bucket) => {
+      const members = eligible.filter((item) => {
+        const prob = activeForecast(item).probability;
+        return prob >= bucket.min && prob <= bucket.max;
+      });
+      if (!members.length) {
+        return { label: bucket.label, min: bucket.min, max: bucket.max, count: 0, averageProbability: null, outcomeRate: null };
+      }
+      const probSum = members.reduce((sum, item) => sum + activeForecast(item).probability / 100, 0);
+      const outcomeSum = members.reduce((sum, item) => sum + item.review.outcome, 0);
+      return {
+        label: bucket.label,
+        min: bucket.min,
+        max: bucket.max,
+        count: members.length,
+        averageProbability: probSum / members.length,
+        outcomeRate: outcomeSum / members.length
+      };
+    });
+    const biasCounts = new Map();
+    eligible.forEach((item) => {
+      const tag = item.review.bias;
+      biasCounts.set(tag, (biasCounts.get(tag) || 0) + 1);
+    });
+    const biasBreakdown = Array.from(biasCounts.entries())
+      .map(([bias, count]) => ({ bias, count }))
+      .sort((a, b) => (b.count - a.count) || (BIASES.indexOf(a.bias) - BIASES.indexOf(b.bias)));
+    return {
+      ...base,
+      baselineBrier: BASELINE_BRIER,
+      brierSkillScore: base.brier === null ? null : 1 - (base.brier / BASELINE_BRIER),
+      buckets,
+      biasBreakdown
+    };
+  }
+
+  function parseBackup(textValue, today, now = new Date().toISOString(), timeZone) {
+    if (typeof textValue !== 'string') return { ok: false, error: '备份内容必须是文本。' };
+    let parsed;
+    try { parsed = JSON.parse(textValue); } catch (_) { return { ok: false, error: 'JSON 格式无效。' }; }
+    try { return validateState(parsed, today, now, timeZone); } catch (_) { return { ok: false, error: '备份结构无效。' }; }
+  }
+
+  function parseLegacy(textValue, now = new Date().toISOString(), random = '0001') {
+    let parsed;
+    try { parsed = JSON.parse(textValue); } catch (_) { return { ok: false, error: '旧版记录不是有效 JSON。' }; }
+    if (!isPlainObject(parsed) || typeof parsed.before !== 'string' || typeof parsed.after !== 'string') return { ok: false, error: '旧版记录缺少 before 或 after 原文。' };
+    if (!parsed.before.trim() && !parsed.after.trim()) return { ok: false, error: '旧版两份原文都是空白。' };
+    if (parsed.before.length > 20000 || parsed.after.length > 20000) return { ok: false, error: '旧版原文超过 20000 字限制。' };
+    return { ok: true, value: { id: makeId('legacy', now, random), importedAt: now, before: parsed.before, after: parsed.after } };
+  }
+
+  function normalizeMdControls(value) {
+    return String(value || '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '')
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, '');
+  }
+
+  function decodeEntitiesBounded(input, maxPasses = 6) {
+    let current = String(input || '');
+    for (let pass = 0; pass < maxPasses; pass += 1) {
+      const next = current
+        .replace(/&#x([0-9a-fA-F]{1,6});?/gi, (_, hex) => {
+          const cp = parseInt(hex, 16);
+          if (!Number.isFinite(cp) || cp < 0 || cp > 0x10ffff) return '';
+          return cp === 10 || cp === 13 ? ' ' : String.fromCodePoint(cp);
+        })
+        .replace(/&#(\d{1,7});?/g, (_, dec) => {
+          const cp = parseInt(dec, 10);
+          if (!Number.isFinite(cp) || cp < 0 || cp > 0x10ffff) return '';
+          return cp === 10 || cp === 13 ? ' ' : String.fromCodePoint(cp);
+        })
+        .replace(/&colon;/gi, ':')
+        .replace(/&tab;/gi, '\t')
+        .replace(/&newline;/gi, ' ')
+        .replace(/&amp;/gi, '&');
+      if (next === current) break;
+      current = next;
+    }
+    return normalizeMdControls(current).replace(/\n/g, ' ');
+  }
+
+  const SCHEME_COLON_RE = /(?<![A-Za-z0-9_])(?:j[ \t]*a[ \t]*v[ \t]*a[ \t]*s[ \t]*c[ \t]*r[ \t]*i[ \t]*p[ \t]*t|v[ \t]*b[ \t]*s[ \t]*c[ \t]*r[ \t]*i[ \t]*p[ \t]*t|d[ \t]*a[ \t]*t[ \t]*a)[ \t]*(?::|(?:&(?:amp;)*)(?:#0*58;?|#x0*3a;?|colon;?))/gi;
+
+  function isDangerousUri(raw) {
+    const decoded = decodeEntitiesBounded(raw, 6)
+      .replace(/[\u0000-\u0020\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF<>'"]+/g, '');
+    return /^(?:javascript|vbscript|data):/i.test(decoded);
+  }
+
+  function defangSchemesInLine(line) {
+    let out = line.replace(SCHEME_COLON_RE, 'blocked-scheme:');
+    if (out.includes('&')) {
+      const decoded = decodeEntitiesBounded(out, 6);
+      SCHEME_COLON_RE.lastIndex = 0;
+      if (SCHEME_COLON_RE.test(decoded)) {
+        out = decoded.replace(SCHEME_COLON_RE, 'blocked-scheme:');
+      }
+    }
+    return out;
+  }
+
+  function defangMdText(line) {
+    // 0. Escape user-supplied backslashes first so crafted backslashes cannot cancel subsequent escapes.
+    let out = line.replace(/\\/g, '\\\\');
+    // 1. Defang destinations inside Markdown images ![alt](dest) and links [label](dest), escaping destination parens.
+    out = out.replace(/(!?)\[([^\]\n]*)\]\(([^()\n]*(?:\([^()\n]*\)[^()\n]*)*)\)/g, (_, bang, label, dest) => {
+      const safeLabel = defangSchemesInLine(label.replace(/\t/g, ' '));
+      const safeDest = isDangerousUri(dest) ? 'blocked-uri' : defangSchemesInLine(dest.replace(/\t/g, ' ').trim());
+      return `${bang}[${safeLabel}]\\(${safeDest}\\)`;
+    });
+    // 2. Defang any remaining raw, tab/space-split, or entity-obfuscated dangerous URI schemes.
+    out = defangSchemesInLine(out);
+    // 3. Replace tabs with spaces, escape HTML angle brackets, and unconditionally escape Markdown image/link brackets.
+    out = out
+      .replace(/\t/g, ' ')
+      .replace(/[<>]/g, (ch) => (ch === '<' ? '&lt;' : '&gt;'))
+      .replace(/!(?=\[)/g, '\\!')
+      .replace(/\[/g, '\\[')
+      .replace(/\]/g, '\\]');
+    return out;
+  }
+
+  function sanitizeMdHeading(value) {
+    const singleLine = normalizeMdControls(value)
+      .replace(/\n+/g, ' ')
+      .trim();
+    return defangMdText(singleLine)
+      .replace(/ {2,}/g, ' ')
+      .replace(/^(#+)/, '\\$1')
+      .replace(/(#+)$/, (match) => `\\${match}`)
+      .trim();
+  }
+
+  function sanitizeMdInline(value) {
+    const normalized = normalizeMdControls(value);
+    const lines = normalized.split('\n');
+    return lines.map((rawLine, idx) => {
+      const trimmed = rawLine.replace(/^[ \t]+|[ \t]+$/g, '');
+      const escaped = defangMdText(trimmed)
+        .replace(/^(=+|-+|\*+|_+)$/, '\\$1')
+        .replace(/^(#{1,6}(?:\s|$)|>|[-*+](?:\s|$)|```|~~~|\|)/, '\\$1')
+        .replace(/^(\d+)([.)])(?=\s|$)/, '$1\\$2');
+      return idx === 0 ? escaped : (escaped ? `  ${escaped}` : '  ');
+    }).join('\n');
+  }
+
+  function safeFence(value) {
+    const matches = String(value || '').match(/`+/g);
+    const maxLen = matches ? Math.max(...matches.map((m) => m.length)) : 0;
+    return '`'.repeat(Math.max(4, maxLen + 1));
+  }
+
+  function exportMarkdown(state) {
+    const lines = [
+      '# 决策复查工作台导出',
+      '',
+      state.isSample
+        ? '> 本数据包含合成示例；每条记录的来源单独标注，合成记录不得作为真实证据。'
+        : '> 本机记录：内容由使用者录入，未验证真实性。',
+      ''
+    ];
+    state.decisions.forEach((decision) => {
+      lines.push(
+        `## ${sanitizeMdHeading(decision.title)}`,
+        '',
+        `- 编号：${sanitizeMdInline(decision.id)}`,
+        `- 来源：${decision.origin === 'synthetic' ? '合成示例' : '用户录入'}`,
+        `- 问题：${sanitizeMdInline(decision.question)}`,
+        `- 决策创建时间：${decision.createdAt}`
+      );
+      decision.forecastVersions.forEach((version, index) => {
+        lines.push(
+          '',
+          `### 预测版本 ${index + 1}`,
+          '',
+          `- 写入时间：${version.createdAt}`,
+          `- 事前概率：${version.probability}%`,
+          `- 复查日期：${version.dueDate}`,
+          `- 理由：${sanitizeMdInline(version.reasons)}`,
+          `- 事前证据：${version.evidence ? sanitizeMdInline(version.evidence) : '未填写'}`
+        );
+      });
+      if (decision.review) {
+        lines.push(
+          '',
+          '### 实际结果',
+          '',
+          `- 实际结果：${decision.review.outcome === 1 ? '发生' : '未发生'}`,
+          `- 自报复查日期：${decision.review.reviewedOn}`,
+          `- 复查写入时间：${decision.review.reviewedAt}`,
+          `- 复查结论：${sanitizeMdInline(decision.review.summary)}`,
+          `- 偏差分类：${decision.review.bias}`,
+          `- 下一次检验：${decision.review.nextTest ? sanitizeMdInline(decision.review.nextTest) : '未填写'}`
+        );
+      } else {
+        lines.push('', '- 实际结果：尚未复查');
+      }
+      lines.push('');
+    });
+    if (state.legacyNotes.length) {
+      lines.push(
+        '## 旧版原文记录',
+        '',
+        `共 ${state.legacyNotes.length} 条。它们没有结构化概率或结果，因此不进入校准统计。`,
+        ''
+      );
+      state.legacyNotes.forEach((note, index) => {
+        const beforeText = note.before ? note.before.replace(/\r\n?/g, '\n') : '（空白）';
+        const afterText = note.after ? note.after.replace(/\r\n?/g, '\n') : '（空白）';
+        const beforeFence = safeFence(beforeText);
+        const afterFence = safeFence(afterText);
+        lines.push(
+          `### 旧版原文 ${index + 1}（${sanitizeMdHeading(note.id)}）`,
+          '',
+          `- 导入时间：${note.importedAt}`,
+          '',
+          '#### 事前原文（before）',
+          '',
+          `${beforeFence}text`,
+          beforeText,
+          beforeFence,
+          '',
+          '#### 事后原文（after）',
+          '',
+          `${afterFence}text`,
+          afterText,
+          afterFence,
+          ''
+        );
+      });
+    }
+    return lines.join('\n');
+  }
+
+  const api = {
+    VERSION,
+    STORAGE_KEY,
+    SIM_STORAGE_KEY,
+    DRAFT_KEY,
+    THEME_KEY,
+    TIME_ZONE_KEY,
+    LEGACY_KEY,
+    MAX_IMPORT_BYTES,
+    PAGE_SIZE,
+    BASELINE_BRIER,
+    PRESET_TIME_ZONES,
+    BIASES,
+    CALIBRATION_BUCKETS,
+    isValidTimeZone,
+    defaultTimeZone,
+    calendarDay,
+    emptyState,
+    validateState,
+    createDecision,
+    reviseForecast,
+    resolveDecision,
+    activeForecast,
+    statusOf,
+    filterDecisions,
+    queryDecisions,
+    calibration,
+    calibrationDetails,
+    parseBackup,
+    parseLegacy,
+    exportMarkdown
+  };
+  root.DecisionReviewCore = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+  </script>
+  <script data-bundle="sample-data.js">
+'use strict';
+globalThis.DECISION_REVIEW_SAMPLE = {
+  version: 2,
+  isSample: true,
+  legacyNotes: [],
+  decisions: [
+    {
+      id: 'sample-forecast-1',
+      origin: 'synthetic',
+      title: '合成示例：两周内完成三次真实访谈',
+      question: '在 2026-11-12 前，是否完成至少三次目标用户访谈？',
+      createdAt: '2026-10-28T08:00:00.000Z',
+      forecastVersions: [
+        {
+          probability: 60,
+          dueDate: '2026-11-12',
+          reasons: '初版判断：刚列出潜在访谈对象名单，尚未发出邀请。',
+          evidence: '合成示例：初版联系人清单均为虚构。',
+          createdAt: '2026-10-28T08:00:00.000Z'
+        },
+        {
+          probability: 70,
+          dueDate: '2026-11-12',
+          reasons: '已列出五位可联系对象，并预留三个时段。',
+          evidence: '合成示例：联系人和日程均为虚构。',
+          createdAt: '2026-10-29T08:00:00.000Z'
+        }
+      ],
+      review: null
+    },
+    {
+      id: 'sample-resolved-1',
+      origin: 'synthetic',
+      title: '合成示例：本周完成原型验收',
+      question: '在 2026-10-27 前，是否完成手机与桌面两种视口验收？',
+      createdAt: '2026-10-20T08:00:00.000Z',
+      forecastVersions: [
+        {
+          probability: 80,
+          dueDate: '2026-10-27',
+          reasons: '功能已完成，只剩浏览器检查。',
+          evidence: '合成示例：测试记录为虚构。',
+          createdAt: '2026-10-20T08:00:00.000Z'
+        }
+      ],
+      review: {
+        outcome: 1,
+        reviewedOn: '2026-10-27',
+        reviewedAt: '2026-10-27T12:00:00.000Z',
+        summary: '合成示例：两种视口均完成检查。',
+        bias: '未判断',
+        nextTest: '下次事前写明错误态验收。'
+      }
+    }
+  ]
+};
+  </script>
+  <script data-bundle="app.js">
+'use strict';
+
+(function start() {
+  const core = globalThis.DecisionReviewCore;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const byId = (id) => document.getElementById(id);
+
+  const searchParams = new URLSearchParams(location.search);
+  const todayParam = searchParams.get('today') || '';
+  const parsedToday = new Date(`${todayParam}T00:00:00Z`);
+  const validToday = /^\d{4}-\d{2}-\d{2}$/.test(todayParam) &&
+    !Number.isNaN(parsedToday.valueOf()) &&
+    parsedToday.toISOString().slice(0, 10) === todayParam;
+  const isSimulationMode = validToday;
+
+  const form = byId('decisionForm');
+  const fieldIds = ['title', 'question', 'probability', 'dueDate', 'reasons', 'evidence'];
+  const statusLabels = { open: '未到期', overdue: '到期未复查', resolved: '已复查' };
+  const filterLabels = { all: '全部', overdue: '到期', open: '未到期', resolved: '已复查' };
+
+  let state = core.emptyState();
+  let filter = 'all';
+  let searchQuery = '';
+  let sortOrder = 'due-asc';
+  let currentPage = 1;
+  let editingId = null;
+  let pending = null;
+  let importRequest = 0;
+  let storageFailed = false;
+  let permissionDenied = false;
+  let quarantinedRaw = null;
+  let quarantineReason = '';
+  let reviewInstanceSeq = 0;
+  let isComposing = false;
+  let selectedTimeZonePref = '';
+  let reviewDrafts = {};
+
+  function cleanError(message) {
+    return String(message || '未知错误').trim().replace(/[。.]+\s*$/, '');
+  }
+
+  function isQuarantined() {
+    return quarantinedRaw !== null;
+  }
+
+  function isSecurityStorageError(error) {
+    if (!error) return false;
+    return error.name === 'SecurityError' || /denied|security|permission/i.test(String(error.message || ''));
+  }
+
+  function safeStorageGet(storage, key) {
+    try {
+      return { ok: true, value: storage.getItem(key) };
+    } catch (error) {
+      if (isSecurityStorageError(error)) permissionDenied = true;
+      return { ok: false, error, value: null };
+    }
+  }
+
+  function safeStorageSet(storage, key, value) {
+    try {
+      storage.setItem(key, value);
+      return { ok: true };
+    } catch (error) {
+      if (isSecurityStorageError(error)) permissionDenied = true;
+      return { ok: false, error };
+    }
+  }
+
+  function safeStorageRemove(storage, key) {
+    try {
+      storage.removeItem(key);
+      return { ok: true };
+    } catch (error) {
+      if (isSecurityStorageError(error)) permissionDenied = true;
+      return { ok: false, error };
+    }
+  }
+
+  function el(tag, options = {}, children = []) {
+    const node = document.createElement(tag);
+    Object.entries(options).forEach(([key, value]) => {
+      if (key === 'className') node.className = value;
+      else if (key === 'text') node.textContent = value;
+      else if (key.startsWith('data-') || key.startsWith('aria-') || key === 'role' || key === 'for') node.setAttribute(key, value);
+      else node[key] = value;
+    });
+    children.forEach((child) => node.append(child));
+    return node;
+  }
+
+  function svgEl(tag, attrs = {}, children = []) {
+    const node = document.createElementNS(SVG_NS, tag);
+    Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, String(value)));
+    children.forEach((child) => node.append(child));
+    return node;
+  }
+
+  function randomSuffix() {
+    if (globalThis.crypto && crypto.getRandomValues) {
+      return Array.from(crypto.getRandomValues(new Uint16Array(2))).map((n) => n.toString(16)).join('');
+    }
+    return Math.random().toString(16).slice(2, 10);
+  }
+
+  function getActiveTimeZone() {
+    return selectedTimeZonePref && core.isValidTimeZone(selectedTimeZonePref)
+      ? selectedTimeZonePref
+      : core.defaultTimeZone();
+  }
+
+  function getToday() {
+    return validToday ? todayParam : core.calendarDay(new Date().toISOString(), getActiveTimeZone());
+  }
+
+  function initTimeZoneControl() {
+    const select = byId('timeZoneSelect');
+    const saved = safeStorageGet(localStorage, core.TIME_ZONE_KEY);
+    if (saved.ok && saved.value && core.isValidTimeZone(saved.value) && core.PRESET_TIME_ZONES.includes(saved.value)) {
+      selectedTimeZonePref = saved.value;
+    } else {
+      selectedTimeZonePref = '';
+    }
+    select.replaceChildren();
+    const browserTz = core.defaultTimeZone();
+    select.append(el('option', { value: '', text: `浏览器本地 (${browserTz})` }));
+    core.PRESET_TIME_ZONES.forEach((tz) => {
+      const label = tz === 'Etc/GMT-8' ? 'UTC+8 (Etc/GMT-8)' : tz;
+      select.append(el('option', { value: tz, text: label }));
+    });
+    select.value = selectedTimeZonePref;
+    select.addEventListener('change', () => {
+      selectedTimeZonePref = select.value;
+      if (selectedTimeZonePref) safeStorageSet(localStorage, core.TIME_ZONE_KEY, selectedTimeZonePref);
+      else safeStorageRemove(localStorage, core.TIME_ZONE_KEY);
+      render();
+    });
+  }
+
+  function applyTheme(pref, persistPref = true) {
+    const normalized = pref === 'light' || pref === 'dark' || pref === 'system' ? pref : 'system';
+    const prefersDark = Boolean(globalThis.matchMedia && globalThis.matchMedia('(prefers-color-scheme: dark)').matches);
+    const resolved = normalized === 'dark' || (normalized === 'system' && prefersDark) ? 'dark' : 'light';
+    const root = document.documentElement;
+    root.classList.add('theme-switching');
+    root.dataset.themePref = normalized;
+    root.dataset.theme = resolved;
+    void root.offsetHeight;
+    root.classList.remove('theme-switching');
+    document.querySelectorAll('[data-theme-choice]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.themeChoice === normalized));
+    });
+    if (persistPref) safeStorageSet(localStorage, core.THEME_KEY, normalized);
+  }
+
+  function initThemeControls() {
+    const initialPref = document.documentElement.dataset.themePref || 'system';
+    applyTheme(initialPref, false);
+    document.querySelectorAll('[data-theme-choice]').forEach((button) => {
+      button.addEventListener('click', () => applyTheme(button.dataset.themeChoice, true));
+    });
+    if (globalThis.matchMedia) {
+      const mq = globalThis.matchMedia('(prefers-color-scheme: dark)');
+      const onChange = () => {
+        if ((document.documentElement.dataset.themePref || 'system') === 'system') applyTheme('system', false);
+      };
+      if (mq.addEventListener) mq.addEventListener('change', onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+    }
+  }
+
+  function updateOfflineBadge() {
+    const badge = byId('offlineBadge');
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    badge.textContent = isOffline ? '当前离线 · 本机功能完全可用' : '离线优先 · 零外部请求';
+  }
+
+  function isMainFormDirty() {
+    return editingId !== null || fieldIds.some((id) => byId(id).value.trim() !== '');
+  }
+
+  function isReviewObjectDirty(draft) {
+    if (!draft) return false;
+    return Boolean(
+      (draft.outcome !== undefined && String(draft.outcome).trim() !== '') ||
+      (draft.summary && draft.summary.trim() !== '') ||
+      (draft.nextTest && draft.nextTest.trim() !== '') ||
+      (draft.bias && draft.bias !== core.BIASES[0]) ||
+      (draft.reviewedOn && draft.reviewedOn !== getToday())
+    );
+  }
+
+  function syncOpenReviewFormsToMemory() {
+    document.querySelectorAll('.review-form[data-decision-id]').forEach((reviewForm) => {
+      const id = reviewForm.dataset.decisionId;
+      const draft = {
+        outcome: reviewForm.elements.outcome.value,
+        reviewedOn: reviewForm.elements.reviewedOn.value,
+        summary: reviewForm.elements.summary.value,
+        bias: reviewForm.elements.bias.value,
+        nextTest: reviewForm.elements.nextTest.value
+      };
+      if (isReviewObjectDirty(draft)) reviewDrafts[id] = draft;
+      else delete reviewDrafts[id];
+    });
+  }
+
+  function hasOpenDirtyReviewForm() {
+    let dirty = false;
+    document.querySelectorAll('.review-form[data-decision-id]').forEach((reviewForm) => {
+      const draft = {
+        outcome: reviewForm.elements.outcome.value,
+        reviewedOn: reviewForm.elements.reviewedOn.value,
+        summary: reviewForm.elements.summary.value,
+        bias: reviewForm.elements.bias.value,
+        nextTest: reviewForm.elements.nextTest.value
+      };
+      if (isReviewObjectDirty(draft)) dirty = true;
+    });
+    return dirty;
+  }
+
+  function hasDirtyReviewDraft() {
+    syncOpenReviewFormsToMemory();
+    return Object.values(reviewDrafts).some(isReviewObjectDirty);
+  }
+
+  function isDraftDirty() {
+    return isMainFormDirty() || hasDirtyReviewDraft();
+  }
+
+  function hasUserData() {
+    return state.decisions.length > 0 || state.legacyNotes.length > 0 || isDraftDirty();
+  }
+
+  function saveDraftsToSession() {
+    syncOpenReviewFormsToMemory();
+    const mainFields = Object.fromEntries(fieldIds.map((id) => [id, byId(id).value]));
+    const mainDirty = isMainFormDirty();
+    const cleanReviews = {};
+    Object.entries(reviewDrafts).forEach(([id, draft]) => {
+      if (isReviewObjectDirty(draft)) cleanReviews[id] = draft;
+    });
+    reviewDrafts = cleanReviews;
+    if (!mainDirty && Object.keys(cleanReviews).length === 0) {
+      safeStorageRemove(sessionStorage, core.DRAFT_KEY);
+      return;
+    }
+    safeStorageSet(sessionStorage, core.DRAFT_KEY, JSON.stringify({
+      main: mainDirty ? { editingId, fields: mainFields } : null,
+      reviews: cleanReviews
+    }));
+  }
+
+  function restoreDraftsFromSession() {
+    const raw = safeStorageGet(sessionStorage, core.DRAFT_KEY);
+    if (!raw.ok || !raw.value) return;
+    try {
+      const parsed = JSON.parse(raw.value);
+      if (parsed && parsed.main && parsed.main.fields) {
+        const targetEditing = parsed.main.editingId;
+        if (targetEditing) {
+          const item = state.decisions.find((candidate) => candidate.id === targetEditing && candidate.review === null);
+          if (item) {
+            editingId = item.id;
+            byId('title').disabled = true;
+            byId('question').disabled = true;
+            byId('cancelEdit').hidden = false;
+            byId('newTitle').textContent = '修订事前预测';
+          } else {
+            editingId = null;
+          }
+        }
+        fieldIds.forEach((id) => {
+          if (typeof parsed.main.fields[id] === 'string') byId(id).value = parsed.main.fields[id];
+        });
+      }
+      if (parsed && parsed.reviews && typeof parsed.reviews === 'object') {
+        const validIds = new Set(state.decisions.filter((d) => d.review === null).map((d) => d.id));
+        const restored = {};
+        Object.entries(parsed.reviews).forEach(([id, draft]) => {
+          if (validIds.has(id) && isReviewObjectDirty(draft)) restored[id] = draft;
+        });
+        reviewDrafts = restored;
+      }
+    } catch (_) {
+      safeStorageRemove(sessionStorage, core.DRAFT_KEY);
+    }
+  }
+
+  function clearAllDrafts() {
+    reviewDrafts = {};
+    safeStorageRemove(sessionStorage, core.DRAFT_KEY);
+  }
+
+  function setStatus(message, failed = false) {
+    byId('storageStatus').textContent = message;
+    byId('storageStatus').classList.toggle('field-error', failed);
+  }
+
+  function updatePermissionNotice() {
+    const notice = byId('permissionNotice');
+    if (permissionDenied) {
+      notice.textContent = '浏览器权限策略限制了本地存储写入（无权限）。已提交的当前内存记录仍可导出 JSON 备份，刷新页面前请先导出。';
+      notice.hidden = false;
+    } else if (storageFailed && !isQuarantined()) {
+      notice.textContent = '本地存储写入失败（可能是存储空间已满或被禁用）。当前内存中的已提交记录仍可导出备份。';
+      notice.hidden = false;
+    } else {
+      notice.hidden = true;
+      notice.textContent = '';
+    }
+  }
+
+  function persist(message = '已保存到此浏览器。') {
+    if (isQuarantined()) {
+      setStatus('当前处于只读隔离恢复模式，已阻止写入以保护原始数据。', true);
+      return false;
+    }
+    const targetStorage = isSimulationMode ? sessionStorage : localStorage;
+    const targetKey = isSimulationMode ? core.SIM_STORAGE_KEY : core.STORAGE_KEY;
+    const res = safeStorageSet(targetStorage, targetKey, JSON.stringify(state));
+    if (res.ok) {
+      storageFailed = false;
+      permissionDenied = false;
+      setStatus(isSimulationMode ? `${message}（仅保存在模拟日期会话沙盒，真实账本未改动）` : message);
+      updatePermissionNotice();
+      updateExportState();
+      return true;
+    }
+    storageFailed = true;
+    setStatus(
+      permissionDenied
+        ? '无权限写入本地存储。已提交的当前内存记录仍可导出；表单草稿必须先保存或取消，刷新页面可能丢失本次改动。'
+        : '本地保存失败。已提交的当前内存记录仍可导出；表单草稿必须先保存或取消，刷新页面可能丢失本次改动。',
+      true
+    );
+    updatePermissionNotice();
+    updateExportState();
+    return false;
+  }
+
+  function enterQuarantine(rawText, reason) {
+    quarantinedRaw = rawText;
+    quarantineReason = cleanError(reason);
+    state = core.emptyState();
+    editingId = null;
+    storageFailed = true;
+    setStatus(`已进入只读隔离恢复模式：${quarantineReason}。原始数据未被覆盖。`, true);
+    renderQuarantinePanel();
+  }
+
+  function exitQuarantine() {
+    quarantinedRaw = null;
+    quarantineReason = '';
+    storageFailed = false;
+    byId('quarantinePanel').hidden = true;
+    byId('quarantineResetBox').hidden = true;
+  }
+
+  function renderQuarantinePanel() {
+    const panel = byId('quarantinePanel');
+    if (!isQuarantined()) {
+      panel.hidden = true;
+      return;
+    }
+    panel.hidden = false;
+    byId('quarantineReason').textContent = `校验失败原因：${quarantineReason}。`;
+    byId('quarantineRemoveToday').hidden = !todayParam;
+    byId('quarantineResetWarning').textContent = isSimulationMode
+      ? '确认后将在当前模拟会话沙盒中从空白开始，真实浏览器 localStorage 中的原始数据不会被删除。'
+      : '建议先导出原始未解析备份。二次确认后将清除本应用损坏的本地存储键并从空白账本开始（此操作不可撤销）。';
+    byId('quarantineResetConfirm').textContent = isSimulationMode
+      ? '二次确认：在模拟沙盒中从空白开始'
+      : '二次确认：清除损坏数据并重置';
+  }
+
+  function load() {
+    exitQuarantine();
+    permissionDenied = false;
+    const now = new Date().toISOString();
+    const today = getToday();
+    const tz = getActiveTimeZone();
+
+    if (isSimulationMode) {
+      const simRead = safeStorageGet(sessionStorage, core.SIM_STORAGE_KEY);
+      if (simRead.ok && simRead.value !== null) {
+        const parsed = core.parseBackup(simRead.value, today, now, tz);
+        if (!parsed.ok) {
+          enterQuarantine(simRead.value, parsed.error);
+        } else {
+          state = parsed.value;
+          setStatus('已恢复当前模拟日期沙盒中的记录（真实账本保持隔离）。');
+        }
+      } else {
+        const realRead = safeStorageGet(localStorage, core.STORAGE_KEY);
+        if (realRead.ok && realRead.value !== null) {
+          const parsed = core.parseBackup(realRead.value, today, now, tz);
+          if (!parsed.ok) {
+            enterQuarantine(realRead.value, parsed.error);
+          } else {
+            state = parsed.value;
+            setStatus('已按只读快照载入本机记录到模拟日期沙盒；后续写入不会修改真实账本。');
+          }
+        } else {
+          state = core.emptyState();
+          setStatus('模拟日期沙盒已就绪（尚无记录，写入不影响真实账本）。');
+        }
+      }
+    } else {
+      const read = safeStorageGet(localStorage, core.STORAGE_KEY);
+      if (!read.ok) {
+        storageFailed = true;
+        state = core.emptyState();
+        setStatus(`无法读取本地存储：${cleanError(read.error && read.error.message)}。当前从空白内存状态开始。`, true);
+      } else if (read.value !== null) {
+        const parsed = core.parseBackup(read.value, today, now, tz);
+        if (!parsed.ok) {
+          enterQuarantine(read.value, parsed.error);
+        } else {
+          state = parsed.value;
+          setStatus('已恢复此浏览器保存的记录。');
+        }
+      } else {
+        state = core.emptyState();
+        setStatus('尚无本机记录。');
+      }
+    }
+
+    if (!isQuarantined()) restoreDraftsFromSession();
+    detectLegacy();
+    updatePermissionNotice();
+    render();
+  }
+
+  function detectLegacy() {
+    const read = safeStorageGet(localStorage, core.LEGACY_KEY);
+    if (!read.ok || !read.value) {
+      byId('legacyPanel').hidden = true;
+      return;
+    }
+    const parsed = core.parseLegacy(read.value, new Date().toISOString(), randomSuffix());
+    byId('legacyPanel').hidden = !(parsed && parsed.ok);
+    if (parsed && parsed.ok) byId('legacyPanel').dataset.note = JSON.stringify(parsed.value);
+  }
+
+  function updateExportState() {
+    const quarantined = isQuarantined();
+    const dirty = isDraftDirty();
+    const blocked = quarantined || dirty;
+    byId('exportJson').disabled = blocked;
+    byId('exportMarkdown').disabled = blocked;
+    byId('submitDecision').disabled = quarantined;
+    byId('loadSample').disabled = quarantined;
+    byId('importTrigger').disabled = quarantined;
+    byId('clearAll').disabled = quarantined;
+
+    const hint = byId('exportHint');
+    if (quarantined) {
+      byId('exportJson').title = '隔离模式下请使用上方“导出原始未解析备份”。';
+      byId('exportMarkdown').title = '隔离模式下常规导出已暂停。';
+      hint.textContent = '当前处于只读隔离恢复模式：常规写入与导出已暂停，请先在上方隔离恢复面板导出原始数据或恢复。';
+      hint.hidden = false;
+    } else if (dirty) {
+      byId('exportJson').title = '请先保存或取消未保存草稿。';
+      byId('exportMarkdown').title = '请先保存或取消未保存草稿。';
+      hint.textContent = '检测到未保存的表单或复查草稿，导出按钮已禁用；请先保存或取消草稿后再导出，避免草稿遗漏。';
+      hint.hidden = false;
+    } else {
+      byId('exportJson').title = '';
+      byId('exportMarkdown').title = '';
+      hint.hidden = true;
+      hint.textContent = '';
+    }
+
+    byId('draftBadge').hidden = !dirty || quarantined;
+    byId('exportJson').textContent = storageFailed && !quarantined
+      ? '导出已提交的当前内存记录 JSON'
+      : '导出全部数据 JSON';
+  }
+
+  function renderMetrics() {
+    const today = getToday();
+    const overdue = state.decisions.filter((item) => core.statusOf(item, today) === 'overdue').length;
+    const resolved = state.decisions.filter((item) => item.review).length;
+    const stats = core.calibration(state.decisions, 'user');
+    byId('totalMetric').textContent = String(state.decisions.length);
+    byId('dueMetric').textContent = String(overdue);
+    byId('resolvedMetric').textContent = String(resolved);
+    byId('brierMetric').textContent = stats.brier === null ? '—' : stats.brier.toFixed(3);
+    byId('brierHelp').textContent = stats.count
+      ? `分母：${stats.count} 条已复查的用户记录；合成示例排除；使用最后事前预测版本`
+      : '无已复查的用户记录；合成示例不进入统计';
+  }
+
+  function renderCalibrationDashboard() {
+    const details = core.calibrationDetails(state.decisions, 'user');
+    const emptyNode = byId('calibrationEmpty');
+    const contentNode = byId('calibrationContent');
+    if (details.count === 0) {
+      emptyNode.hidden = false;
+      contentNode.hidden = true;
+      return;
+    }
+    emptyNode.hidden = true;
+    contentNode.hidden = false;
+
+    // 1. Brier vs 0.250 Random Baseline (BSS)
+    const brierCard = byId('brierBaselineCard');
+    brierCard.replaceChildren();
+    const bssPct = details.brierSkillScore * 100;
+    const bssSign = bssPct >= 0 ? '+' : '';
+    const clampedBrier = Math.min(0.5, Math.max(0, details.brier));
+    const markerX = (clampedBrier / 0.5) * 260 + 20;
+    const refX = (details.baselineBrier / 0.5) * 260 + 20;
+    const gaugeSvg = svgEl('svg', {
+      class: 'cal-svg',
+      viewBox: '0 0 300 58',
+      role: 'img',
+      'aria-label': `Brier 分数 ${details.brier.toFixed(3)}，对比 0.250 随机基线`
+    }, [
+      svgEl('rect', { x: 20, y: 20, width: 260, height: 10, rx: 5, fill: 'var(--color-border)' }),
+      svgEl('rect', { x: 20, y: 20, width: Math.max(4, markerX - 20), height: 10, rx: 5, fill: 'var(--color-chart-line)' }),
+      svgEl('line', { x1: refX, y1: 12, x2: refX, y2: 38, stroke: 'var(--color-warning)', 'stroke-width': 2, 'stroke-dasharray': '3 2' }),
+      svgEl('circle', { cx: markerX, cy: 25, r: 6, fill: 'var(--color-panel)', stroke: 'var(--color-chart-line)', 'stroke-width': 3 }),
+      svgEl('text', { x: 20, y: 52, fill: 'var(--color-muted)', 'font-size': 11 }, ['0.00 完美']),
+      svgEl('text', { x: refX, y: 52, fill: 'var(--color-warning)', 'font-size': 11, 'text-anchor': 'middle' }, ['0.250 随机基线']),
+      svgEl('text', { x: 280, y: 52, fill: 'var(--color-muted)', 'font-size': 11, 'text-anchor': 'end' }, ['0.50+'])
+    ]);
+    brierCard.append(
+      el('h3', { text: 'Brier 分数 vs 0.250 随机基线' }),
+      el('div', { className: 'cal-kpi-row' }, [
+        el('span', { className: 'cal-kpi', text: details.brier.toFixed(3) }),
+        el('span', { className: 'cal-sub', text: `Brier Skill Score (BSS)：${bssSign}${bssPct.toFixed(1)}%` })
+      ]),
+      el('p', {
+        className: 'cal-sub',
+        text: details.brier < details.baselineBrier
+          ? `优于 50% 盲猜基线（0.250），误差降低 ${(details.baselineBrier - details.brier).toFixed(3)}。`
+          : details.brier === details.baselineBrier
+            ? '与 50% 盲猜基线（0.250）持平。'
+            : `高于 0.250 随机基线 ${(details.brier - details.baselineBrier).toFixed(3)}，建议重点检查高置信度错题。`
+      }),
+      gaugeSvg
+    );
+    if (details.count < 10) {
+      brierCard.append(el('small', { text: `提示：当前仅 ${details.count} 条已复查用户记录，样本量较小，建议累积 ≥ 10 条后再做趋势判断。` }));
+    }
+
+    // 2. Average Probability vs Actual Outcome Rate
+    const ratesCard = byId('calibrationRatesCard');
+    ratesCard.replaceChildren();
+    const avgPct = details.averageProbability * 100;
+    const outPct = details.outcomeRate * 100;
+    const gap = avgPct - outPct;
+    const gapText = Math.abs(gap) < 0.05
+      ? '平均预测与实际发生率几乎持平。'
+      : gap > 0
+        ? `平均预测高于实际发生率 +${gap.toFixed(1)} 个百分点（略偏乐观）。`
+        : `平均预测低于实际发生率 ${gap.toFixed(1)} 个百分点（略偏保守）。`;
+    ratesCard.append(
+      el('h3', { text: '平均预测概率 vs 实际发生率' }),
+      el('p', { className: 'cal-sub', text: gapText }),
+      el('div', { className: 'cal-bar-group' }, [
+        el('div', { className: 'cal-bar-row' }, [
+          el('div', { className: 'cal-bar-meta' }, [el('span', { text: '平均事前预测概率' }), el('strong', { text: `${avgPct.toFixed(1)}%` })]),
+          el('div', { className: 'cal-bar-track' }, [el('div', { className: 'cal-bar-fill', style: `width: ${Math.min(100, Math.max(0, avgPct))}%` })])
+        ]),
+        el('div', { className: 'cal-bar-row' }, [
+          el('div', { className: 'cal-bar-meta' }, [el('span', { text: '实际发生率' }), el('strong', { text: `${outPct.toFixed(1)}%` })]),
+          el('div', { className: 'cal-bar-track' }, [el('div', { className: 'cal-bar-fill cal-bar-fill-secondary', style: `width: ${Math.min(100, Math.max(0, outPct))}%` })])
+        ])
+      ]),
+      el('small', { text: `口径：${details.count} 条已复查的用户真实记录（origin=user）。` })
+    );
+
+    // 3. Probability Bucket Table + Inline SVG Calibration Plot
+    const bucketsCard = byId('calibrationBucketsCard');
+    bucketsCard.replaceChildren();
+    const tbody = el('tbody');
+    const plotPoints = [];
+    details.buckets.forEach((bucket) => {
+      const avgLabel = bucket.averageProbability === null ? '—' : `${(bucket.averageProbability * 100).toFixed(1)}%`;
+      const outLabel = bucket.outcomeRate === null ? '—' : `${(bucket.outcomeRate * 100).toFixed(1)}%`;
+      tbody.append(el('tr', {}, [
+        el('td', { text: bucket.label }),
+        el('td', { text: String(bucket.count) }),
+        el('td', { text: avgLabel }),
+        el('td', { text: outLabel })
+      ]));
+      if (bucket.count > 0) {
+        plotPoints.push({
+          x: 34 + bucket.averageProbability * 150,
+          y: 136 - bucket.outcomeRate * 116,
+          count: bucket.count
+        });
+      }
+    });
+    const table = el('table', { className: 'cal-table' }, [
+      el('thead', {}, [
+        el('tr', {}, [
+          el('th', { text: '概率分桶' }),
+          el('th', { text: '条数' }),
+          el('th', { text: '平均预测' }),
+          el('th', { text: '实际发生率' })
+        ])
+      ]),
+      tbody
+    ]);
+    const svgChildren = [
+      svgEl('rect', { x: 34, y: 20, width: 150, height: 116, fill: 'var(--color-panel)', stroke: 'var(--color-border)' }),
+      svgEl('line', { x1: 34, y1: 136, x2: 184, y2: 20, stroke: 'var(--color-chart-ref)', 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }),
+      svgEl('text', { x: 109, y: 154, fill: 'var(--color-muted)', 'font-size': 10, 'text-anchor': 'middle' }, ['预测概率 (0% → 100%)']),
+      svgEl('text', { x: 12, y: 78, fill: 'var(--color-muted)', 'font-size': 10, 'text-anchor': 'middle', transform: 'rotate(-90 12 78)' }, ['实际发生'])
+    ];
+    if (plotPoints.length > 1) {
+      svgChildren.push(svgEl('polyline', {
+        fill: 'none',
+        stroke: 'var(--color-chart-line)',
+        'stroke-width': 2,
+        points: plotPoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+      }));
+    }
+    plotPoints.forEach((p) => {
+      svgChildren.push(svgEl('circle', {
+        cx: p.x.toFixed(1),
+        cy: p.y.toFixed(1),
+        r: Math.min(8, 3.5 + Math.sqrt(p.count)),
+        fill: 'var(--color-chart-line)',
+        stroke: 'var(--color-panel)',
+        'stroke-width': 1.5
+      }));
+    });
+    const calPlot = svgEl('svg', {
+      className: 'cal-svg',
+      viewBox: '0 0 200 162',
+      role: 'img',
+      'aria-label': '概率分桶校准散点图，虚线代表完美校准对角线'
+    }, svgChildren);
+
+    bucketsCard.append(
+      el('h3', { text: '概率分桶校准表' }),
+      el('div', { className: 'cal-bucket-layout' }, [
+        el('div', { className: 'cal-table-wrap' }, [table]),
+        calPlot
+      ])
+    );
+
+    // 4. Top Bias Categories
+    const biasCard = byId('calibrationBiasCard');
+    biasCard.replaceChildren();
+    const biasList = el('div', { className: 'cal-bar-group' });
+    const topBiases = details.biasBreakdown.slice(0, 6);
+    const maxBias = topBiases.length ? topBiases[0].count : 1;
+    topBiases.forEach((entry) => {
+      const share = (entry.count / details.count) * 100;
+      const barWidth = (entry.count / maxBias) * 100;
+      biasList.append(el('div', { className: 'cal-bar-row' }, [
+        el('div', { className: 'cal-bar-meta' }, [
+          el('span', { text: entry.bias }),
+          el('strong', { text: `${entry.count} 条（${share.toFixed(0)}%）` })
+        ]),
+        el('div', { className: 'cal-bar-track' }, [
+          el('div', { className: 'cal-bar-fill cal-bar-fill-secondary', style: `width: ${barWidth.toFixed(1)}%` })
+        ])
+      ]));
+    });
+    biasCard.append(
+      el('h3', { text: '主要偏差分类分布（仅用户真实记录）' }),
+      biasList
+    );
+  }
+
+  function renderVersionHistory(item) {
+    const details = el('details', { className: 'version-history' });
+    details.append(el('summary', {
+      text: `预测版本历史（共 ${item.forecastVersions.length} 个版本，旧版本不可覆盖）`
+    }));
+    const list = el('ol', { className: 'version-list' });
+    item.forecastVersions.forEach((version, idx) => {
+      const meta = el('div', { className: 'version-meta' }, [
+        el('strong', { text: `v${idx + 1}` }),
+        el('span', { text: `${version.probability}%` }),
+        el('span', { text: `复查日 ${version.dueDate}` }),
+        el('small', { text: version.createdAt })
+      ]);
+      if (idx > 0) {
+        const delta = version.probability - item.forecastVersions[idx - 1].probability;
+        const label = delta === 0 ? '概率不变 (0%)' : `较上版 ${delta > 0 ? '+' : ''}${delta}%`;
+        meta.append(el('span', { className: 'delta-pill', text: label }));
+      }
+      const li = el('li', { className: 'version-item' }, [
+        meta,
+        el('div', { text: `理由：${version.reasons}` }),
+        el('div', { text: `事前证据：${version.evidence || '未填写'}` })
+      ]);
+      list.append(li);
+    });
+    details.append(list);
+    return details;
+  }
+
+  function renderDecision(item) {
+    const today = getToday();
+    const forecast = core.activeForecast(item);
+    const status = core.statusOf(item, today);
+    const card = el('article', { className: 'decision-card', 'data-decision-id': item.id });
+    const heading = el('div', {}, [el('h3', { text: item.title }), el('p', { text: item.question })]);
+    const badge = el('strong', { className: `status-pill status-${status}`, text: statusLabels[status] });
+    card.append(el('header', {}, [heading, badge]));
+
+    const dl = el('dl');
+    [
+      ['编号', item.id],
+      ['来源', item.origin === 'synthetic' ? '合成示例（不进入真实校准）' : '用户录入'],
+      ['事前概率', `${forecast.probability}%`],
+      ['复查日期', forecast.dueDate],
+      ['预测版本', `${item.forecastVersions.length} 个（旧版本保留）`],
+      ['当时理由', forecast.reasons],
+      ['事前证据', forecast.evidence || '未填写']
+    ].forEach(([term, description]) => dl.append(el('dt', { text: term }), el('dd', { text: description })));
+
+    if (item.review) {
+      dl.append(
+        el('dt', { text: '实际结果' }), el('dd', { text: item.review.outcome === 1 ? '发生' : '未发生' }),
+        el('dt', { text: '自报复查日期' }), el('dd', { text: item.review.reviewedOn }),
+        el('dt', { text: '复查写入时间' }), el('dd', { text: item.review.reviewedAt }),
+        el('dt', { text: '复查结论' }), el('dd', { text: item.review.summary }),
+        el('dt', { text: '偏差分类' }), el('dd', { text: item.review.bias }),
+        el('dt', { text: '下一次检验' }), el('dd', { text: item.review.nextTest || '未填写' })
+      );
+    }
+    card.append(dl);
+    card.append(renderVersionHistory(item));
+
+    const buttons = el('div', { className: 'button-row' });
+    if (!item.review) {
+      const revise = el('button', { type: 'button', className: 'button-secondary', text: '修订事前预测' });
+      revise.disabled = isQuarantined();
+      revise.addEventListener('click', () => beginRevision(item));
+      const hasDraft = isReviewObjectDirty(reviewDrafts[item.id]);
+      const review = el('button', { type: 'button', text: hasDraft ? '继续填写复查草稿' : '追加实际结果' });
+      review.disabled = isQuarantined();
+      review.addEventListener('click', () => openReview(card, item));
+      buttons.append(revise, review);
+    }
+    const remove = el('button', { type: 'button', className: 'button-danger', text: '删除这条决策' });
+    remove.disabled = isQuarantined();
+    remove.addEventListener('click', () => showDeleteConfirm(card, item));
+    buttons.append(remove);
+    card.append(buttons);
+    return card;
+  }
+
+  function updateFilterCounts() {
+    const today = getToday();
+    const counts = { all: state.decisions.length, overdue: 0, open: 0, resolved: 0 };
+    state.decisions.forEach((item) => {
+      counts[core.statusOf(item, today)] += 1;
+    });
+    document.querySelectorAll('[data-filter]').forEach((button) => {
+      const key = button.dataset.filter;
+      button.textContent = `${filterLabels[key]} (${counts[key]})`;
+      button.setAttribute('aria-pressed', String(key === filter));
+    });
+  }
+
+  function renderList() {
+    const today = getToday();
+    const list = byId('decisionList');
+    list.setAttribute('aria-busy', 'true');
+    list.replaceChildren();
+
+    const filtered = core.queryDecisions(state.decisions, {
+      filter,
+      search: searchQuery,
+      sort: sortOrder,
+      today
+    });
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / core.PAGE_SIZE));
+    if (currentPage > totalPages) currentPage = totalPages;
+    if (currentPage < 1) currentPage = 1;
+    const startIdx = (currentPage - 1) * core.PAGE_SIZE;
+    const pageItems = filtered.slice(startIdx, startIdx + core.PAGE_SIZE);
+
+    pageItems.forEach((item) => list.append(renderDecision(item)));
+    list.setAttribute('aria-busy', 'false');
+
+    const paginationBar = byId('paginationBar');
+    if (filtered.length > core.PAGE_SIZE) {
+      paginationBar.hidden = false;
+      byId('prevPage').disabled = currentPage <= 1;
+      byId('nextPage').disabled = currentPage >= totalPages;
+      byId('pageInfo').textContent = `第 ${currentPage} / ${totalPages} 页 · 本页显示 ${startIdx + 1}–${startIdx + pageItems.length} 条（共 ${filtered.length} 条匹配）`;
+    } else {
+      paginationBar.hidden = true;
+    }
+
+    const emptyState = byId('emptyState');
+    const emptyTitle = byId('emptyStateTitle');
+    const emptyDesc = byId('emptyStateDesc');
+    const emptyActions = byId('emptyStateActions');
+    if (filtered.length > 0) {
+      emptyState.hidden = true;
+    } else {
+      emptyState.hidden = false;
+      if (state.decisions.length === 0) {
+        emptyTitle.textContent = '还没有决策记录';
+        emptyDesc.textContent = '先在左侧写下一条可检验问题、概率和复查日期。也可以载入合成示例查看完整流程。';
+        emptyActions.hidden = true;
+      } else {
+        emptyTitle.textContent = '没有符合当前筛选或搜索条件的记录';
+        emptyDesc.textContent = `当前筛选为“${filterLabels[filter]}”${searchQuery.trim() ? `，关键词为“${searchQuery.trim()}”` : ''}。你可以一键清除条件查看全部 ${state.decisions.length} 条记录。`;
+        emptyActions.hidden = false;
+      }
+    }
+
+    byId('clearSearch').hidden = searchQuery.length === 0;
+    byId('queueSummary').textContent = filtered.length === state.decisions.length
+      ? `当前显示 ${pageItems.length} 条；共 ${state.decisions.length} 条。`
+      : `筛选匹配 ${filtered.length} 条（本页显示 ${pageItems.length} 条）；总计 ${state.decisions.length} 条。`;
+    updateFilterCounts();
+  }
+
+  function renderLegacy() {
+    const list = byId('legacyList');
+    list.replaceChildren();
+    state.legacyNotes.forEach((note) => {
+      list.append(el('article', { className: 'legacy-note' }, [
+        el('h3', { text: `旧版原文 · ${note.importedAt.slice(0, 10)}` }),
+        el('strong', { text: '事前原文' }),
+        el('pre', { text: note.before || '空白' }),
+        el('strong', { text: '事后原文' }),
+        el('pre', { text: note.after || '空白' })
+      ]));
+    });
+  }
+
+  function render() {
+    const openIds = new Set(state.decisions.filter((item) => item.review === null).map((item) => item.id));
+    Object.keys(reviewDrafts).forEach((id) => {
+      if (!openIds.has(id)) delete reviewDrafts[id];
+    });
+    const today = getToday();
+    const tz = getActiveTimeZone();
+    byId('todayBadge').textContent = validToday
+      ? `基准日 ${today}（由地址参数固定 · 时区 ${tz}）`
+      : `基准日 ${today} · 时区 ${tz}`;
+    byId('simBadge').hidden = !isSimulationMode;
+    byId('sampleBadge').hidden = !state.isSample;
+    renderQuarantinePanel();
+    renderMetrics();
+    renderCalibrationDashboard();
+    renderList();
+    renderLegacy();
+    updateExportState();
+  }
+
+  function clearErrors() {
+    byId('formError').textContent = '';
+    fieldIds.forEach((id) => {
+      byId(id).setAttribute('aria-invalid', 'false');
+      byId(`${id}Error`).textContent = '';
+    });
+  }
+
+  function showFormError(id, message) {
+    if (!id) {
+      byId('formError').textContent = message;
+      return;
+    }
+    byId(id).setAttribute('aria-invalid', 'true');
+    byId(`${id}Error`).textContent = message;
+  }
+
+  function formInput() {
+    return Object.fromEntries(fieldIds.map((id) => [id, byId(id).value]));
+  }
+
+  function resetForm() {
+    form.reset();
+    editingId = null;
+    byId('cancelEdit').hidden = true;
+    byId('newTitle').textContent = '记录事前预测';
+    byId('title').disabled = false;
+    byId('question').disabled = false;
+    clearErrors();
+    saveDraftsToSession();
+    updateExportState();
+  }
+
+  function validateAndFocus(result) {
+    if (result.ok) return true;
+    const message = result.error;
+    let target = null;
+    if (message.includes('概率')) target = 'probability';
+    else if (message.includes('日期')) target = 'dueDate';
+    else if (message.includes('标题')) target = 'title';
+    else if (message.includes('问题')) target = 'question';
+    else if (message.includes('理由')) target = 'reasons';
+    else if (message.includes('证据')) target = 'evidence';
+
+    if (target) {
+      showFormError(target, message);
+      byId(target).focus();
+    } else {
+      showFormError(null, message);
+      byId('submitDecision').focus();
+    }
+    return false;
+  }
+
+  function beginRevision(item) {
+    if (isQuarantined()) return;
+    const forecast = core.activeForecast(item);
+    editingId = item.id;
+    clearErrors();
+    byId('title').value = item.title;
+    byId('question').value = item.question;
+    byId('probability').value = forecast.probability;
+    byId('dueDate').value = forecast.dueDate;
+    byId('reasons').value = forecast.reasons;
+    byId('evidence').value = forecast.evidence;
+    byId('title').disabled = true;
+    byId('question').disabled = true;
+    byId('cancelEdit').hidden = false;
+    byId('newTitle').textContent = '修订事前预测';
+    byId('probability').focus();
+    saveDraftsToSession();
+    updateExportState();
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    clearErrors();
+    if (isQuarantined()) {
+      showFormError(null, '当前处于只读隔离恢复模式，无法保存新记录。');
+      return;
+    }
+    const input = formInput();
+    const now = new Date().toISOString();
+    const tz = getActiveTimeZone();
+    if (editingId) {
+      const index = state.decisions.findIndex((item) => item.id === editingId);
+      if (index === -1) {
+        editingId = null;
+        byId('cancelEdit').hidden = true;
+        byId('newTitle').textContent = '记录事前预测';
+        byId('title').disabled = false;
+        byId('question').disabled = false;
+        showFormError(null, '正在修订的决策记录已不存在，已切换为新建模式。请核对内容后重新提交。');
+        saveDraftsToSession();
+        updateExportState();
+        return;
+      }
+      if (state.decisions[index].review !== null) {
+        resetForm();
+        showFormError(null, '该决策已记录实际结果，不能再修改事前预测，已退出修订模式。');
+        return;
+      }
+      const result = core.reviseForecast(state.decisions[index], input, now, tz);
+      if (!validateAndFocus(result)) return;
+      state.decisions[index] = result.value;
+    } else {
+      const result = core.createDecision(input, now, randomSuffix(), tz);
+      if (!validateAndFocus(result)) return;
+      state.decisions.unshift(result.value);
+    }
+    state.isSample = state.decisions.some((item) => item.origin === 'synthetic');
+    resetForm();
+    persist('事前预测已保存。');
+    render();
+  });
+
+  form.addEventListener('keydown', (event) => {
+    if (event.isComposing || event.keyCode === 229 || isComposing) return;
+    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+      event.preventDefault();
+      if (typeof form.requestSubmit === 'function') form.requestSubmit();
+      else form.dispatchEvent(new Event('submit', { cancelable: true }));
+    } else if (event.key === 'Escape' && editingId !== null) {
+      event.preventDefault();
+      resetForm();
+    }
+  });
+
+  fieldIds.forEach((id) => {
+    byId(id).addEventListener('input', () => {
+      saveDraftsToSession();
+      updateExportState();
+    });
+  });
+  byId('cancelEdit').addEventListener('click', resetForm);
+
+  function mapReviewErrorField(message) {
+    if (message.includes('实际结果')) return 'outcome';
+    if (message.includes('复查日期') || message.includes('日历日') || message.includes('基准日')) return 'reviewedOn';
+    if (message.includes('复查结论')) return 'summary';
+    if (message.includes('偏差分类')) return 'bias';
+    if (message.includes('下一次检验')) return 'nextTest';
+    return 'outcome';
+  }
+
+  function openReview(card, item) {
+    if (isQuarantined()) return;
+    card.querySelector('.review-form')?.remove();
+    const fragment = byId('reviewTemplate').content.cloneNode(true);
+    const reviewForm = fragment.querySelector('form');
+    reviewForm.dataset.decisionId = item.id;
+
+    const uid = `rev-${++reviewInstanceSeq}-${item.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    const errorNode = reviewForm.querySelector('[data-error]');
+    const errorId = `${uid}-error`;
+    errorNode.id = errorId;
+
+    const fieldNames = ['outcome', 'reviewedOn', 'summary', 'bias', 'nextTest'];
+    fieldNames.forEach((name) => {
+      const field = reviewForm.querySelector(`[data-field="${name}"]`);
+      const label = reviewForm.querySelector(`label[data-for="${name}"]`);
+      const fieldId = `${uid}-${name}`;
+      if (field) field.id = fieldId;
+      if (label) label.setAttribute('for', fieldId);
+    });
+
+    const bias = reviewForm.elements.bias;
+    core.BIASES.forEach((value) => bias.append(el('option', { value, text: value })));
+
+    const savedDraft = reviewDrafts[item.id];
+    reviewForm.elements.outcome.value = savedDraft && savedDraft.outcome !== undefined ? savedDraft.outcome : '';
+    reviewForm.elements.reviewedOn.value = savedDraft && savedDraft.reviewedOn ? savedDraft.reviewedOn : getToday();
+    reviewForm.elements.summary.value = savedDraft && savedDraft.summary ? savedDraft.summary : '';
+    reviewForm.elements.bias.value = savedDraft && core.BIASES.includes(savedDraft.bias) ? savedDraft.bias : core.BIASES[0];
+    reviewForm.elements.nextTest.value = savedDraft && savedDraft.nextTest ? savedDraft.nextTest : '';
+
+    const clearReviewInvalid = () => {
+      errorNode.textContent = '';
+      fieldNames.forEach((name) => {
+        const field = reviewForm.elements[name];
+        field.setAttribute('aria-invalid', 'false');
+        field.removeAttribute('aria-describedby');
+      });
+    };
+
+    const onReviewInput = () => {
+      saveDraftsToSession();
+      updateExportState();
+    };
+    fieldNames.forEach((name) => {
+      reviewForm.elements[name].addEventListener('input', onReviewInput);
+      reviewForm.elements[name].addEventListener('change', onReviewInput);
+    });
+
+    reviewForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      clearReviewInvalid();
+      if (isQuarantined()) {
+        errorNode.textContent = '当前处于只读隔离恢复模式，无法保存结果。';
+        return;
+      }
+      const data = Object.fromEntries(new FormData(reviewForm));
+      const result = core.resolveDecision(item, data, getToday(), new Date().toISOString(), getActiveTimeZone());
+      if (!result.ok) {
+        const targetName = mapReviewErrorField(result.error);
+        const targetField = reviewForm.elements[targetName] || reviewForm.elements.outcome;
+        errorNode.textContent = result.error;
+        targetField.setAttribute('aria-invalid', 'true');
+        targetField.setAttribute('aria-describedby', errorId);
+        targetField.focus();
+        return;
+      }
+      const index = state.decisions.findIndex((candidate) => candidate.id === item.id);
+      if (index === -1) {
+        errorNode.textContent = '该决策记录已不存在，无法保存结果。';
+        return;
+      }
+      state.decisions[index] = result.value;
+      reviewForm.remove();
+      delete reviewDrafts[item.id];
+      if (editingId === item.id) resetForm();
+      else saveDraftsToSession();
+      state.isSample = state.decisions.some((candidate) => candidate.origin === 'synthetic');
+      persist('实际结果已追加。');
+      render();
+    });
+
+    const cancelReview = () => {
+      delete reviewDrafts[item.id];
+      reviewForm.remove();
+      saveDraftsToSession();
+      updateExportState();
+      const reviewBtn = card.querySelector('.button-row button:not(.button-secondary):not(.button-danger)');
+      if (reviewBtn) reviewBtn.focus();
+    };
+
+    reviewForm.addEventListener('keydown', (event) => {
+      if (event.isComposing || event.keyCode === 229 || isComposing) return;
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+        event.preventDefault();
+        if (typeof reviewForm.requestSubmit === 'function') reviewForm.requestSubmit();
+        else reviewForm.dispatchEvent(new Event('submit', { cancelable: true }));
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        cancelReview();
+      }
+    });
+
+    reviewForm.querySelector('[data-cancel-review]').addEventListener('click', cancelReview);
+    card.append(fragment);
+    reviewForm.elements.outcome.focus();
+    updateExportState();
+  }
+
+  function showDeleteConfirm(card, item) {
+    if (isQuarantined()) return;
+    card.querySelector('.confirm-box')?.remove();
+    const box = el('div', { className: 'confirm-box' }, [
+      el('p', { text: `将删除“${item.title}”以及全部预测版本和实际结果。此操作只在点击确认后发生。` })
+    ]);
+    const confirm = el('button', { type: 'button', className: 'button-danger', text: '确认删除这条决策' });
+    const cancel = el('button', { type: 'button', className: 'button-secondary', text: '取消删除' });
+    confirm.addEventListener('click', () => {
+      state.decisions = state.decisions.filter((candidate) => candidate.id !== item.id);
+      delete reviewDrafts[item.id];
+      if (editingId === item.id) resetForm();
+      else saveDraftsToSession();
+      state.isSample = state.decisions.some((candidate) => candidate.origin === 'synthetic');
+      persist('决策已删除。');
+      render();
+    });
+    cancel.addEventListener('click', () => {
+      box.remove();
+      card.querySelector('.button-danger')?.focus();
+    });
+    box.append(el('div', { className: 'button-row' }, [confirm, cancel]));
+    card.append(box);
+    confirm.focus();
+  }
+
+  function runWithReviewDraftGuard(actionLabel, apply) {
+    if (hasOpenDirtyReviewForm()) {
+      saveDraftsToSession();
+      requestAction(
+        'view-change',
+        `当前有未保存的复查草稿，${actionLabel}将收起展开的复查表单（草稿已自动暂存到当前会话，重新打开该记录可继续填写）。是否继续？`,
+        apply,
+        '确认切换视图'
+      );
+      return;
+    }
+    apply();
+  }
+
+  document.querySelectorAll('[data-filter]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const nextFilter = button.dataset.filter;
+      if (nextFilter === filter) return;
+      runWithReviewDraftGuard('切换筛选', () => {
+        filter = nextFilter;
+        currentPage = 1;
+        renderList();
+      });
+    });
+  });
+
+  const searchInput = byId('searchInput');
+  const applySearch = () => {
+    const nextSearch = searchInput.value;
+    if (nextSearch === searchQuery) return;
+    if (hasOpenDirtyReviewForm()) {
+      saveDraftsToSession();
+    }
+    searchQuery = nextSearch;
+    currentPage = 1;
+    renderList();
+  };
+  searchInput.addEventListener('input', () => {
+    if (isComposing) return;
+    applySearch();
+  });
+  searchInput.addEventListener('compositionend', () => {
+    isComposing = false;
+    applySearch();
+  });
+  searchInput.addEventListener('keydown', (event) => {
+    if (event.isComposing || event.keyCode === 229 || isComposing) return;
+    if (event.key === 'Escape' && searchInput.value) {
+      event.preventDefault();
+      searchInput.value = '';
+      applySearch();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      applySearch();
+    }
+  });
+  byId('clearSearch').addEventListener('click', () => {
+    searchInput.value = '';
+    applySearch();
+    searchInput.focus();
+  });
+
+  byId('sortSelect').addEventListener('change', () => {
+    const nextSort = byId('sortSelect').value;
+    if (nextSort === sortOrder) return;
+    if (hasOpenDirtyReviewForm()) {
+      byId('sortSelect').value = sortOrder;
+      saveDraftsToSession();
+      requestAction(
+        'view-change',
+        '当前有未保存的复查草稿，切换排序将收起展开的复查表单（草稿已自动暂存到当前会话，重新打开该记录可继续填写）。是否继续？',
+        () => {
+          sortOrder = nextSort;
+          byId('sortSelect').value = sortOrder;
+          currentPage = 1;
+          renderList();
+        },
+        '确认切换视图'
+      );
+      return;
+    }
+    sortOrder = nextSort;
+    currentPage = 1;
+    renderList();
+  });
+
+  byId('prevPage').addEventListener('click', () => {
+    if (currentPage <= 1) return;
+    runWithReviewDraftGuard('切换分页', () => {
+      currentPage -= 1;
+      renderList();
+    });
+  });
+  byId('nextPage').addEventListener('click', () => {
+    runWithReviewDraftGuard('切换分页', () => {
+      currentPage += 1;
+      renderList();
+    });
+  });
+
+  byId('resetFiltersBtn').addEventListener('click', () => {
+    filter = 'all';
+    searchQuery = '';
+    searchInput.value = '';
+    currentPage = 1;
+    renderList();
+  });
+
+  function requestAction(kind, message, action, confirmText) {
+    closePending();
+    pending = action;
+    byId('pendingMessage').textContent = message;
+    byId('confirmAction').textContent = confirmText;
+    byId('pendingAction').hidden = false;
+    byId('pendingAction').dataset.kind = kind;
+    byId('confirmAction').focus();
+  }
+
+  function closePending() {
+    importRequest += 1;
+    pending = null;
+    byId('pendingAction').hidden = true;
+  }
+
+  byId('confirmAction').addEventListener('click', () => {
+    const action = pending;
+    closePending();
+    if (action) action();
+  });
+  byId('cancelAction').addEventListener('click', () => {
+    closePending();
+    byId('loadSample').focus();
+  });
+
+  byId('loadSample').addEventListener('click', () => {
+    if (isQuarantined()) return;
+    closePending();
+    const apply = () => {
+      const candidate = JSON.parse(JSON.stringify(globalThis.DECISION_REVIEW_SAMPLE));
+      const checked = core.validateState(candidate, getToday(), new Date().toISOString(), getActiveTimeZone());
+      if (!checked.ok) {
+        setStatus(`无法在当前基准日（${getToday()}）载入合成示例：${checked.error}`, true);
+        return;
+      }
+      state = checked.value;
+      clearAllDrafts();
+      resetForm();
+      currentPage = 1;
+      persist('已载入合成示例。');
+      render();
+    };
+    if (hasUserData()) {
+      requestAction(
+        'sample',
+        `将替换 ${state.decisions.length} 条决策、${state.legacyNotes.length} 条旧版原文以及当前未保存草稿。`,
+        apply,
+        '确认载入合成示例'
+      );
+    } else {
+      apply();
+    }
+  });
+
+  byId('clearAll').addEventListener('click', () => {
+    if (isQuarantined()) return;
+    closePending();
+    if (!hasUserData()) {
+      setStatus('当前没有可清空的数据。');
+      return;
+    }
+    requestAction(
+      'clear',
+      `将清空 ${state.decisions.length} 条决策、${state.legacyNotes.length} 条旧版原文以及当前未保存草稿。`,
+      () => {
+        state = core.emptyState();
+        clearAllDrafts();
+        resetForm();
+        currentPage = 1;
+        persist('已清空本工具的本机数据。');
+        render();
+      },
+      '确认清空全部数据'
+    );
+  });
+
+  byId('importTrigger').addEventListener('click', () => {
+    if (isQuarantined()) return;
+    byId('importFile').click();
+  });
+  byId('importFile').addEventListener('change', async () => {
+    const file = byId('importFile').files[0];
+    byId('importFile').value = '';
+    if (!file || isQuarantined()) return;
+    closePending();
+    if (file.size > core.MAX_IMPORT_BYTES) {
+      setStatus('导入检查失败，现有数据未改变：备份文件超过 10 MB 上限。', true);
+      return;
+    }
+    const request = importRequest;
+    const actionPanel = byId('actionPanel');
+    actionPanel.setAttribute('aria-busy', 'true');
+    setStatus('正在加载并校验 JSON 备份…');
+    try {
+      const content = await file.text();
+      if (request !== importRequest) return;
+      const parsed = core.parseBackup(content, getToday(), new Date().toISOString(), getActiveTimeZone());
+      if (!parsed.ok) {
+        setStatus(`导入检查失败，现有数据未改变：${parsed.error}`, true);
+        return;
+      }
+      setStatus('备份校验通过，等待确认导入。');
+      requestAction(
+        'import',
+        `校验通过：${parsed.value.decisions.length} 条决策、${parsed.value.legacyNotes.length} 条旧版原文。确认后才替换当前 ${state.decisions.length} 条决策及未保存草稿。`,
+        () => {
+          state = parsed.value;
+          clearAllDrafts();
+          resetForm();
+          currentPage = 1;
+          persist('JSON 备份已导入。');
+          render();
+        },
+        '确认导入并替换'
+      );
+    } catch (_) {
+      if (request === importRequest) {
+        setStatus('导入读取失败，现有数据未改变。请重新选择可读取的 JSON 文件。', true);
+      }
+    } finally {
+      actionPanel.setAttribute('aria-busy', 'false');
+    }
+  });
+
+  function download(filename, type, content) {
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  byId('exportJson').addEventListener('click', () => {
+    if (isQuarantined() || isDraftDirty()) return;
+    download(`decision-review-${getToday()}.json`, 'application/json', JSON.stringify(state, null, 2));
+  });
+  byId('exportMarkdown').addEventListener('click', () => {
+    if (isQuarantined() || isDraftDirty()) return;
+    download(`decision-review-${getToday()}.md`, 'text/markdown', core.exportMarkdown(state));
+  });
+
+  // Quarantine Recovery Controls
+  byId('quarantineExportJson').addEventListener('click', () => {
+    if (!isQuarantined()) return;
+    download(`decision-review-quarantine-raw-${getToday()}.json`, 'application/json', quarantinedRaw);
+    setStatus('已导出原始未解析备份 (.json)。');
+  });
+  byId('quarantineExportTxt').addEventListener('click', () => {
+    if (!isQuarantined()) return;
+    download(`decision-review-quarantine-raw-${getToday()}.txt`, 'text/plain;charset=utf-8', quarantinedRaw);
+    setStatus('已导出原始文本备份 (.txt)。');
+  });
+  byId('quarantineRemoveToday').addEventListener('click', () => {
+    const nextUrl = new URL(location.href);
+    nextUrl.searchParams.delete('today');
+    location.assign(nextUrl.toString());
+  });
+  byId('quarantineRetry').addEventListener('click', () => load());
+  byId('quarantineResetTrigger').addEventListener('click', () => {
+    byId('quarantineResetBox').hidden = false;
+    byId('quarantineResetConfirm').focus();
+  });
+  byId('quarantineResetCancel').addEventListener('click', () => {
+    byId('quarantineResetBox').hidden = true;
+    byId('quarantineResetTrigger').focus();
+  });
+  byId('quarantineResetConfirm').addEventListener('click', () => {
+    if (!isQuarantined()) return;
+    exitQuarantine();
+    state = core.emptyState();
+    clearAllDrafts();
+    resetForm();
+    if (isSimulationMode) {
+      safeStorageSet(sessionStorage, core.SIM_STORAGE_KEY, JSON.stringify(state));
+      setStatus('已在模拟日期沙盒中从空白开始；真实浏览器 localStorage 未受影响。');
+    } else {
+      safeStorageRemove(localStorage, core.STORAGE_KEY);
+      persist('已清除损坏存储并从空白账本重新开始。');
+    }
+    render();
+  });
+
+  byId('migrateLegacy').addEventListener('click', () => {
+    if (isQuarantined()) return;
+    const note = JSON.parse(byId('legacyPanel').dataset.note);
+    if (state.legacyNotes.some((item) => item.before === note.before && item.after === note.after)) {
+      setStatus('同一份旧版原文已经导入。');
+      return;
+    }
+    state.legacyNotes.push(note);
+    state.isSample = state.decisions.some((item) => item.origin === 'synthetic');
+    persist('旧版原文已导入；未生成概率或实际结果。');
+    byId('legacyPanel').hidden = true;
+    render();
+  });
+  byId('dismissLegacy').addEventListener('click', () => {
+    byId('legacyPanel').hidden = true;
+  });
+
+  document.addEventListener('compositionstart', () => { isComposing = true; });
+  document.addEventListener('compositionend', () => { isComposing = false; });
+  document.addEventListener('keydown', (event) => {
+    if (event.isComposing || event.keyCode === 229 || isComposing) return;
+    if (event.key === 'Escape' && !byId('pendingAction').hidden) {
+      event.preventDefault();
+      closePending();
+    }
+  });
+
+  window.addEventListener('beforeunload', (event) => {
+    if (isDraftDirty()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  });
+
+  window.addEventListener('online', updateOfflineBadge);
+  window.addEventListener('offline', updateOfflineBadge);
+
+  initThemeControls();
+  initTimeZoneControl();
+  updateOfflineBadge();
+  load();
+})();
+  </script>
+</body>
+</html>

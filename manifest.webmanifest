@@ -1,0 +1,17 @@
+{
+  "name": "决策复查工作台 · Decision Review Workbench",
+  "short_name": "决策复查",
+  "description": "Zero-telemetry offline-first decision journal and Brier score calibration workbench.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f8f7",
+  "theme_color": "#146353",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

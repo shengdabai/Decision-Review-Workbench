@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Syntax check
+        run: node --check theme-init.js core.js sample-data.js app.js shots.cjs scripts/build-standalone.mjs
+
+      - name: Verify standalone bundles
+        run: node scripts/build-standalone.mjs --check
+
+      - name: Run unit and bundle tests
+        run: node --test tests/*.test.cjs
+
+      - name: Public portability and privacy gate
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const forbidden = [
+              "/" + "Users/",
+              "/" + "Volumes/",
+              "/" + "opt/" + "homebrew",
+              "~/" + "Desktop",
+              "~/" + "Codex",
+              "~/." + "local",
+              "i" + "Cloud",
+              "." + "omc/",
+              "check" + "point",
+              "Asia/" + "Shan" + "ghai",
+              "Shan" + "ghai",
+              "Bei" + "jing",
+              "Shen" + "zhen",
+              "Hang" + "zhou",
+              "Guang" + "zhou",
+              "\u4e0a\u6d77",
+              "\u5317\u4eac",
+              "\u6df1\u5733",
+              "\u676d\u5dde",
+              "\u5e7f\u5dde"
+            ];
+            const hits = [];
+            function walk(dir) {
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                if (entry.name === ".git" || entry.name === "node_modules") continue;
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) { walk(full); continue; }
+                if (/\.(png|jpg|jpeg|webp|ico|woff2?)$/i.test(entry.name)) continue;
+                const text = fs.readFileSync(full, "utf8");
+                for (const token of forbidden) {
+                  if (text.includes(token)) hits.push(`${path.relative(".", full)} contains forbidden literal`);
+                }
+              }
+            }
+            walk(".");
+            if (hits.length) {
+              console.error(hits.join("\n"));
+              process.exit(1);
+            }
+            console.log("Portability and privacy gate PASS (0 hits)");
+          '

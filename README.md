@@ -1,106 +1,137 @@
-# 决策复查工作台
+# Decision Review Workbench · 决策复查工作台
 
-在知道结果之前写下预测和理由，到期再记录实际结果。决策复查工作台适合想回看自己当初为什么这样判断、并检验概率预测的个人。无需安装、登录或联网。
+> **Zero-telemetry, offline-first decision journal & Brier score calibration workbench.**  
+> Log falsifiable pre-decision forecasts before knowing the outcome, keep immutable prediction version history, resolve binary outcomes on due dates, and calibrate your judgment against the `0.250` random baseline — with zero backend, zero login, zero tracking, and zero runtime dependencies.
 
-[快速开始](#快速开始) · [复查与评分](#复查与评分) · [数据与恢复](#数据与恢复) · [目录结构](#目录结构) · [开发与验证](#开发与验证) · [许可](#许可)
+[English Overview](#english-overview) · [快速开始](#快速开始) · [对比同类工具](#对比同类工具) · [校准仪表盘与评分](#校准仪表盘与评分) · [数据安全与恢复](#数据安全与恢复) · [开发与验证](#开发与验证) · [Pro & Commercial](#pro--commercial) · [许可](#许可)
+
+---
+
+## English Overview
+
+**Decision Review Workbench** is a single-page, zero-dependency, MIT-licensed calibration workbench designed for founders, engineers, researchers, and independent decision makers who want verifiable judgment records that stay 100% on their own machine.
+
+- **Zero-Install Launch**: Open directly on [GitHub Pages](https://shengdabai.github.io/Decision-Review-Workbench/), or download a single self-contained offline file (`standalone.html` or `单文件入口.html`) and double-click it in any modern browser — no Node.js, no server, and no network access required.
+- **Immutable Pre-Decision Versions**: Revising an open prediction appends a new timestamped version (`v1 → v2 → ...`) with probability deltas instead of overwriting prior reasoning. Resolved decisions are permanently locked against retroactive forecast edits.
+- **Calibration Dashboard (`origin=user` only)**: Computes Brier Score, Brier Skill Score (BSS vs the `0.250` coin-flip baseline), average forecast probability vs actual outcome rate, 5-bucket calibration table + inline SVG calibration plot, and top bias categories — strictly excluding synthetic samples.
+- **Data-Loss Protection**: Corrupted or incompatible `localStorage` payloads trigger **Read-Only Quarantine Recovery Mode** (raw unparsed export, retry, or double-confirmed reset) instead of silently overwriting user data. Date simulation (`?today=YYYY-MM-DD`) runs in an isolated `sessionStorage` sandbox and never touches the real `localStorage` ledger.
+- **Built for Daily Craft**: Zero-FOUC Light/Dark/System themes (WCAG AA contrast), dynamic browser IANA timezone with manual selector, CJK IME composition guards, `sessionStorage` draft auto-save with `beforeunload` warning, full keyword search/sort, and 25-item pagination scaling smoothly to thousands of records.
+
+---
 
 ## 快速开始
 
-以下步骤适合首次使用。已有记录时，换目录或在单文件入口与 `index.html` 之间切换前，先从旧入口导出 JSON。浏览器可能按文件地址隔离存储。目标账本为空时，可导入 JSON 后核对记录数；如果目标已有记录，先单独备份目标账本，再决定是否替换。导入会整份替换，不会合并。
+在知道结果之前写下预测和理由，到期再记录实际结果。无需安装、登录或联网。
 
-1. 从 GitHub 的 **Code → Download ZIP** 下载项目并解压。
-2. 在浏览器打开解压目录里的 `index.html`。不要在 GitHub 文件预览页里运行。
-3. 第一次可以载入合成示例看界面，再记录自己的判断。例如：“周五下班前会收到书面反馈吗？”填写事前概率、复查日期和理由。
+### 方式 1：零安装浏览器直接使用（GitHub Pages）
 
-页面使用 `Asia/Shanghai` 的日历日期。
+直接打开在线静态页（全部计算与数据仍仅保存在你的本地浏览器，零网络上报）：  
+`https://shengdabai.github.io/Decision-Review-Workbench/`
 
-## 复查与评分
+### 方式 2：离线单文件本地使用
 
-Brier 分数是预测概率与实际结果差值平方的平均值；越低表示这组记录的概率误差越小。工作台只用已复查的真实二元预测计分，合成示例不计入。少量记录不适合拿来评判判断能力。
+1. 下载仓库中的 `standalone.html`（或中文文件名 `单文件入口.html`），双击即可在浏览器离线打开。
+2. 首次体验可点击 **载入合成示例** 查看版本历史与复查流程；再记录你自己的真实判断（如：“周五下班前是否会收到书面反馈？”）。
+3. 换浏览器、换目录或在 `index.html` 与单文件入口之间切换前，先从旧入口点击 **导出全部数据 JSON**，再在新入口导入（导入为整份校验替换，确认前不改写原账本）。
 
-1. 填写标题、可检验问题、0–100% 事前概率、复查日期、理由和可选证据。
-2. 复查日期到达后选择“发生”或“未发生”，追加复查结论、偏差分类和下一次检验。
-3. 用全部、到期、未到期和已复查筛选队列。
-4. 导出 JSON 备份或 Markdown 记录。JSON 导入先校验和预览数量，确认后才整份替换。
-5. 如原研究页保存过 `decision-lab-20261026-v1`，页面会提供显式迁移。旧内容只作为原文存档，不进入校准统计。
+默认自动读取浏览器的 IANA 本地时区（无法识别时回退 `UTC`），也可在页面右上角手动切换标准时区（如 `UTC`、`Etc/GMT-8`、`America/New_York`、`Europe/London`、`Asia/Tokyo`）。
 
-## 证据来源
+---
 
-产品方向来自原研究页《用 AI 改进判断：决策日志与错题本》。原页建议保存事前理由、概率、复查日期和证据，但只能保存一份 `before / after` 自由文本。本工具补齐多条记录、复查队列、来源隔离和导入导出。
+## 对比同类工具
 
-没有真实使用记录，也没有付款证据。合成示例持续逐条标记，和用户录入共存时仍显示“包含合成示例”，并从真实 Brier 分数中排除。
+| 维度 | Decision Review Workbench | Fatebook | Metaculus | Notion 决策模板 |
+| --- | --- | --- | --- | --- |
+| **100% 离线运行 / 零遥测** | 支持（单文件 `file://` 可用） | 否（云端账号） | 否（公开社区平台） | 否（云端依赖） |
+| **零账号锁定与纯文本便携** | JSON + Markdown 完整导出 | 需账号导出 | 公开/账号绑定 | 导出格式重度耦合 |
+| **不可覆盖的预测版本历史** | 原生保留全部历史版本与概率差值 | 基础更新记录 | 社区时间线 | 依赖手工维护 |
+| **Brier 分数与 0.250 基线校准** | 原生 Brier / BSS / 分桶图 / 偏差分布 | 支持基础校准 | 支持完整社区评分 | 需手工建公式 |
+| **合成示例与真实校准隔离** | 逐条 `origin` 强隔离 | 不适用 | 不适用 | 易混入模板数据 |
+| **损坏数据只读隔离恢复** | 原生只读隔离 + 原始备份导出 | 云端托管 | 云端托管 | 云端托管 |
 
-## 数据与恢复
+---
 
-- 浏览器键：`decisionReviewWorkbench.v2`。
-- 原研究页只读迁移键：`decision-lab-20261026-v1`。
-- 修订未复查预测会新增版本。已有结果后不能改事前预测。
-- 结果仍未知时不保存结果，继续留在复查队列。
-- 本地存储失败时，已提交的当前内存记录继续显示。若表单有草稿，普通导出仍会禁用；先保存或取消草稿，再使用“导出已提交的当前内存记录 JSON”。这样不会把未保存草稿静默漏出备份。
-- 使用者填写的复查日期是自报信息。它不能早于最后预测版本对应的上海日历日，也不能晚于基准日。工具自动保存不可编辑的复查写入时间，并检查决策创建、预测版本和复查写入的先后顺序。同一上海日历日内，这些检查不证明现实事件先后；任何时间都不证明使用者身份或现实事件实际发生时间。
-- 删除单条、载入示例、导入备份和清空全部数据都使用页内确认；确认前数据不变。
+## 校准仪表盘与评分
 
-## 设计系统
+- **Brier 分数**：预测概率与二元实际结果（`1` 发生 / `0` 未发生）差值平方的平均值，范围 `0–1`，越低表示概率误差越小。
+- **Brier Skill Score（BSS）**：`1 - Brier / 0.250`，用于对照 50% 盲猜随机基线（`0.250`）；正值代表优于随机基线。
+- **统计边界**：仅统计 `origin=user` 且已完成二元复查的记录；合成示例（`origin=synthetic`）、未复查与结果未知记录全部排除。单条决策使用最后一个事前预测版本计分，同时完整保留历史版本用于回看思维演化。
+- **小样本提示**：少于 10 条已复查记录时，分数波动较大，工具会明确提示勿过度解读。
 
-`styles.css` 顶部 `:root` 是唯一 token 来源，按 primitive → semantic 组织颜色、间距、字体、边框、圆角、阴影、尺寸、层级和动效。媒体查询断点集中为 980px 和 620px。组件样式只消费 token；媒体查询阈值是 CSS 限制下的集中登记字面量。
+---
+
+## 数据安全与恢复
+
+- **专属存储键（不破坏同域应用）**：仅读写本应用专属键（`decisionReviewWorkbench.v2`、`decisionReviewWorkbench.theme`、`decisionReviewWorkbench.timeZone` 与会话级 `sessionStorage` 草稿/模拟键），**绝不调用 `localStorage.clear()`**。
+- **只读隔离恢复模式**：启动加载时，若 `localStorage` 中已有数据无法通过校验（例如 JSON 损坏或与模拟日期冲突），页面自动进入只读隔离模式，**绝不静默覆盖原数据**；提供导出原始未解析备份（`.json`/`.txt`）、移除 `?today=` 重试以及显式二次确认重置。
+- **模拟日期沙盒隔离**：地址栏携带 `?today=YYYY-MM-DD` 进行日期测试时，所有写入均隔离在 `sessionStorage`，不会污染真实 `localStorage` 账本。
+- **草稿自动暂存与防丢保护**：事前预测表单与卡片内复查表单的未保存内容均自动暂存至 `sessionStorage`；存在未保存草稿时自动禁用导出并给出原因提示、切换筛选前触发确认，并在关闭/刷新标签页时触发 `beforeunload` 提醒。
+- **导入原子校验**：单次 JSON 导入上限 `10 MB`，须依次通过格式、版本、时间顺序与字段校验，预览条数并经页内确认后才整份替换。
+- **v1 兼容只读迁移**：若同源浏览器存在旧版自由文本键 `decision-lab-20261026-v1`，支持显式导入为只读原文存档，不伪造概率或结果，也不进入校准统计。
+
+---
 
 ## 已知限制
 
-- 只支持二元结果；连续值、多分类结果和未决结果不计算分数。
-- Brier 分数需要足够多、口径一致的真实记录才有解释价值。本工具不设“好/坏”阈值。
-- 不验证输入证据、身份、自报日期或结果真实性。本机写入时间只支持本地审计顺序。
-- `file://` 的站点数据归属由浏览器决定。清理浏览器数据会删除记录，因此需要定期导出 JSON。
-- 没有提醒推送、云同步或多人协作。
+- 仅支持二元结果（发生 / 未发生）；连续值、多分类与未决结果不参与 Brier 计算。
+- 工具不验证用户输入证据、身份或自报复查日期的现实真实性；本机时间戳仅用于本地审计顺序校验。
+- 浏览器清理站点数据会删除 `localStorage` 中的本地记录，重要账本请定期导出 JSON 备份。
+- 无云同步、多人协作或推送提醒。
+
+---
 
 ## 目录结构
 
 | 路径 | 用途 |
 | --- | --- |
-| [`index.html`](index.html) | 多文件版浏览器入口 |
-| [`单文件入口.html`](单文件入口.html) | 可独立保存和打开的单文件离线入口 |
-| [`app.js`](app.js) | 表单录入、复查队列筛选、旧版迁移与浏览器存储交互 |
-| [`core.js`](core.js) | 预测版本管理、上海时区日期校验、导入导出与 Brier 计分逻辑 |
-| [`sample-data.js`](sample-data.js) | 合成示例数据（与真实记录隔离） |
-| [`styles.css`](styles.css) | 基于 `:root` 设计 token 的响应式样式 |
-| [`tests/core.test.cjs`](tests/core.test.cjs)、[`tests/bundle.test.cjs`](tests/bundle.test.cjs) | 核心逻辑与单文件打包回归测试 |
-| [`shots.cjs`](shots.cjs) | 使用本机 Chromium Headless Shell 的界面截图与交互验收脚本 |
-| [`screenshots/`](screenshots/) | 桌面 / 平板 / 手机参考截图 |
-| [`SPEC.md`](SPEC.md)、[`HANDOFF.md`](HANDOFF.md) | 产品规格与交接说明 |
+| [`index.html`](index.html) | 多文件版浏览器入口（含 SEO/OpenGraph/JSON-LD 元数据） |
+| [`standalone.html`](standalone.html) / [`单文件入口.html`](单文件入口.html) | 零外部依赖的可复现单文件离线包（由构建脚本生成） |
+| [`theme-init.js`](theme-init.js) | 首屏阻塞式主题初始化脚本（深色模式零 FOUC） |
+| [`core.js`](core.js) | 领域模型、动态 IANA 时区校验、校准统计、检索排序与导出逻辑 |
+| [`app.js`](app.js) | 状态管理、隔离恢复、草稿暂存、校准仪表盘与无障碍交互 |
+| [`sample-data.js`](sample-data.js) | 合成示例数据（与真实记录严格隔离） |
+| [`styles.css`](styles.css) | 浅色/深色双主题语义设计 token 与 1440/768/390/320 响应式样式 |
+| [`scripts/build-standalone.mjs`](scripts/build-standalone.mjs) | 零依赖单文件构建与 `--check` 一致性校验脚本 |
+| [`tests/core.test.cjs`](tests/core.test.cjs)、[`tests/bundle.test.cjs`](tests/bundle.test.cjs) | 核心逻辑与单文件一致性自动化测试套件 |
+| [`shots.cjs`](shots.cjs) | 可移植 Playwright 端到端验收与截图脚本 |
+| [`manifest.webmanifest`](manifest.webmanifest)、[`icon.svg`](icon.svg)、[`llms.txt`](llms.txt) | 离线 PWA 清单、矢量图标与 GEO/AI 可读说明 |
+| [`SPEC.md`](SPEC.md)、[`CHANGELOG.md`](CHANGELOG.md) | 产品规格与公开变更日志 |
+
+---
 
 ## 开发与验证
 
-本项目为纯原生 HTML/CSS/JS，**无构建步骤，也无需 `npm install`**。核心语法检查与测试仅需 Node.js（推荐 Node.js 20+）：
+核心运行与测试零外部依赖，仅需 Node.js 20+（推荐 Node.js 22，见 `.nvmrc`）：
 
 ```bash
 git clone https://github.com/shengdabai/Decision-Review-Workbench.git
 cd Decision-Review-Workbench
 
-# 可选：启动本机静态预览（也可直接用浏览器打开 index.html）
+# 本地静态预览（或直接用浏览器打开 index.html / standalone.html）
 python3 -m http.server 8000
 
-# 语法检查
-node --check core.js && node --check app.js && node --check sample-data.js
+# 语法检查、单文件一致性校验与全部单元测试
+npm run verify
 
-# 运行核心逻辑与单文件打包测试
-node --test tests/*.test.cjs
+# 修改源码后重新生成 standalone.html 与 单文件入口.html
+npm run build
 
-# 可选：运行无头浏览器验收与截图脚本（需本机另行安装 Chromium Headless Shell）
-node shots.cjs
+# 可选：运行 Playwright 无头浏览器端到端验证与截图（需本机安装 playwright）
+PLAYWRIGHT_MODULE=playwright node shots.cjs index.html
 ```
 
-在仓库根目录运行 `node --test tests/*.test.cjs` 可验证核心逻辑。
+---
 
-需要模拟日期时，只在独立的临时浏览器配置中用合成数据测试，例如在 `index.html` 地址后加 `?today=2026-10-29`。不要在存有真实记录的浏览器配置中使用这个参数：模拟日期可能使现有记录无法载入，此时保存新记录可能覆盖原账本。
+## Pro & Commercial
 
-以下是历史验收记录，不代表本轮重新运行了所有浏览器检查。
+The MIT-licensed offline workbench is free and open-source forever with zero telemetry or paywalled core features.
 
-核验日期：2026-10-29。
+If your team or organization needs custom calibration workflows, private self-hosted deployment, team review schemas, or decision-process consulting, reach out directly:
 
-- `node --check core.js && node --check app.js`：通过。
-- `node --test tests/*.test.cjs`：30 个逻辑用例全部通过。覆盖 0/100 概率、三段到期边界、UTC 16:30 → 上海次日、复查日期不得早于最后预测上海日历日、同一上海日历日可保存、严格 ISO 时间戳、预测与复查时间顺序、未来结果拒绝、自动 `reviewedAt`、全部预测版本 Markdown、越界概率、无效日期、结果后禁止修改、未知不入统计、重复编号、XSS 文本、数组中的 null / 字符串 / 数组条目、混合畸形导入原子拒绝、旧版迁移、JSON 往返和合成/真实来源隔离。
-- `node shots.cjs`：历史验收通过，使用了本机另行安装的 Chromium Headless Shell。实际操作空状态、载入示例、新增真实记录、来源隔离、追加结果、刷新恢复、畸形与未来时间 JSON 原子拒绝、页内删除确认、旧版迁移、存储失败后的草稿导出拦截和用户 HTML 文本。
-- 视口：1440、768、390 像素宽度均无横向溢出；桌面与手机截图已人工查看；浏览器控制台和页面错误均为 0。
-- `styles.css`：完整范围 token 审计通过；无未说明的样式字面量，媒体查询阈值为已登记例外。
+- Website: [https://zturnsgo.com](https://zturnsgo.com)
+- Contact: `tony@zturnsgo.com`
+
+---
 
 ## 许可
 
